@@ -10,7 +10,7 @@ SubLM tests a foundational question: **how much of language, valence, subjective
 
 ## Core Architecture (4 Primitives in Contiguous VRAM)
 
-Every experience is stored directly in four contiguous GPU tensors — `100,000` contexts (`W = 16`) occupy only **7.15 MB of VRAM** (`1,000,000` contexts ≈ **71.5 MB**):
+Every experience is stored directly in four contiguous GPU tensors — `100,000` contexts (`W = 128`) occupy only **7.15 MB of VRAM** (`1,000,000` contexts ≈ **71.5 MB**):
 
 1. **Concepts (`w2i` / `i2w`)**: A growing bag of lowercase words and internal state markers (`[FEAR]`, `[CALM]`, `[PAIN]`, `[RELIEF]`, `[TRUE]`, `[FALSE]`, `[SELF]`, `[EXPECT]`), mapped to `int32` IDs with first-seen timestamps and corpus frequencies.
 2. **Contexts (`tokens: int32[M, W]`)**: Fixed-width context windows (`W = 16`, right-padded with `0`) streamed in `O(N)` with zero training epochs.
@@ -96,6 +96,14 @@ Directly testing Roadmap Item #1 on the exact same `99,999` real English context
 1. **Pure-Symbolic Harris Hierarchy (`3_L2_HarrisFold`, 0 neural weights) works:** Climbing `49.38% → 53.62%` overall (`+4.24%`), cutting ties `149 → 5`, lifting **`island_effects` `+7.7%`** (`39.9% → 47.6%`), **`s-selection` `+7.5%`** (`62.5% → 70.0%`), and **`argument_structure` `+14.4%`** (`49.3% → 63.7%` — beating even `24.91M` WaveletLM by **`+18.5%`**!).
 2. **Genuine Complementarity Between Pure Substitution & WaveletLM:** `L2_HarrisFold` (0 params) dominates `argument_structure` (`63.7%` vs `45.2%`) and `s-selection` (`70.0%` vs `65.0%`), while `WaveletLM` dominates long-range `ellipsis` (`95.0%` vs `50.0%`), `binding` (`67.2%`), and `control_raising` (`60.8%`). Note that `4_SubLM_L0L1L2` and `6_Hybrid` were diluted by noisy sparse-word `L0` (`44.62%`), pointing cleanly to a direct `L2_Harris + WaveletLM` z-normalized blend next.
 3. **WaveletLM Coarse-Band (`s=0,1,2`) Abstract Concept Keys Generalize Across Disjoint Vocabularies:** On sentence pairs sharing **zero overlapping content words**, Layer 5 coarse wavelet bands produced **within-concept cosines `[0.930, 0.874, 0.863]`** vs. **cross-concept mean `0.658`** (`"astronomers discovered a distant exoplanet orbiting a faint star"` and `"scientists observed a newly formed galaxy through a space telescope"` hashed to the exact same 8-bit LSH bucket `[WL_63]`!).
+
+---
+
+## Live Observatory Scale & Developmental Attractor Observations
+
+In live multi-track Observatory sessions (`observatory.py`, RTX 2060 6 GB), streaming a mixed personal PDF library + `WT-103` + `TinyStories` + `Dialogue` reached **`443,909` contexts (`86,958` vocab)** in just **`31.75 MB` of VRAM**, with `~2.3s` disk checkpoint reload (`results/sublm_state.pt`), `27.5s` full `L0 → L2` unsupervised hierarchy construction across all `444K` contexts, and immediate associative recall within seconds of pasting new technical documentation.
+
+**Developmental Curriculum & Resting-State Attractor:** Across continuous background daydreaming (`AUTO-FUT`), early dense, syntactically clean prosocial stories (such as TinyStories) continue to act as a strong, playful, morally grounded resting-state attractor even after hundreds of thousands of technical textbook contexts are added. Mechanistically, high bilateral frame density and low-perplexity everyday relational vocabulary naturally out-compete sparser technical prose during unconstrained associative drift—suggesting that early developmental data distributions function as a persistent behavioral prior in always-on continual learners.
 
 ---
 

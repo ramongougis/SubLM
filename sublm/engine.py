@@ -6,7 +6,7 @@
 Zero neural weights. Zero gradient descent. Zero backpropagation.
 Everything operates directly on 4 contiguous GPU tensors:
   1. Concepts      : vocab mapping words & internal markers -> int32 IDs (0 = PAD)
-  2. Contexts      : tokens  int32[M, W]   (fixed-width context windows in VRAM; 1M x 16 = 64 MB!)
+  2. Contexts      : tokens  int32[M, W]   (fixed-width context windows in VRAM; 1M x 128 = 512 MB!)
   3. Time & Tracks : t_start float32[M], t_end float32[M], track int8[M] in {EXT, INT, EPI, FUT}
   4. Substitution  : batched frame-aligned GPU tensor matching + cross-track temporal overlap propagation
 """
@@ -84,7 +84,7 @@ class ThoughtTick:
 class SubLM:
     """Minimal GPU-parallel engine built purely on Concepts, Contexts, Time, and Substitution."""
 
-    def __init__(self, window_size: int = 16, device: Optional[str] = None):
+    def __init__(self, window_size: int = 128, device: Optional[str] = None):
         self.W = int(window_size)
         if device is None:
             self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")

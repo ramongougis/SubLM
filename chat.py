@@ -117,31 +117,63 @@ def associative_daydream_step(
     recent_rows: Deque[int],
     tick_n: int,
 ) -> Tuple[str, str, float, str]:
-    """Associative background step: hops to a fresh related EXT memory (avoiding repeats!)
-    and applies structural substitution so thoughts evolve organically instead of looping!"""
+    """Associative background step across ALL EXT contexts:
+      - Uses IDF-weighted cue matching so rare substantive concepts (algebra, raspberry, galaxy...)
+        outweigh high-frequency TinyStories glue ('once', 'time', 'little', 'said')!
+      - Every 4th tick, fires a curiosity jump across the full 0..M-1 corpus span so AUTO-FUT
+        actively explores WT-103, Dialogue, TinyStories, AND all ingested PDFs instead of
+        getting trapped inside one dense basin!
+    """
+    import math
+
     eng.compile()
     toks = [w for w in tokenize(seed_text) if w not in _FUNCTION_WORDS and not w.startswith("[")]
     chosen_base = seed_text
-    if toks and eng.num_contexts > 20:
-        # Score EXT contexts containing any cue word (or its top structural substitute!)
-        cues: List[Tuple[str, float]] = [(w, 2.0) for w in toks[:4]]
-        for w in toks[:2]:
-            subs = eng.find_substitutes(w, track=TRACK_EXT, top_k=2, max_frames=6)
-            for sw, _ in subs:
-                cues.append((sw, 1.2))
-        ext_w = eng._contexts_matching_any(cues, TRACK_EXT)
-        # Exclude recently visited row indices + very short stubs
-        if recent_rows:
-            for r in recent_rows:
-                if 0 <= r < ext_w.shape[0]:
-                    ext_w[r] = 0.0
-        ext_w = ext_w * (eng.lengths >= 6).float()
-        top_k = min(24, int((ext_w > 0).sum().item()))
-        if top_k > 0:
-            vals, idxs = torch.topk(ext_w, k=top_k)
-            pick = int(idxs[tick_n % top_k].item())
-            recent_rows.append(pick)
-            chosen_base = eng._raw_texts[pick]
+    hop_mode = "assoc"
+
+    ext_indices = torch.nonzero((eng.track == TRACK_EXT) & (eng.lengths >= 6), as_tuple=False).squeeze(-1)
+    n_ext_valid = int(ext_indices.numel())
+
+    if n_ext_valid > 20:
+        # Every 4th tick: curiosity jump across the entire EXT span (explores all books/domains!)
+        if tick_n % 4 == 0 or not toks:
+            gen_j = torch.Generator(device="cpu").manual_seed(9001 + tick_n * 37)
+            for _ in range(8):
+                r_pos = int(torch.randint(0, n_ext_valid, (1,), generator=gen_j).item())
+                pick = int(ext_indices[r_pos].item())
+                if pick not in recent_rows:
+                    recent_rows.append(pick)
+                    chosen_base = eng._raw_texts[pick]
+                    hop_mode = "explore"
+                    break
+        else:
+            # IDF-weighted cue matching (rare topic concepts beat common 'once/time/little'!)
+            cues: List[Tuple[str, float]] = []
+            # Rank seed content words by rarity (lowest frequency first!)
+            ranked_toks = sorted(toks, key=lambda w: eng.freq[eng.w2i[w]] if w in eng.w2i else 1)
+            for w in ranked_toks[:4]:
+                wid = eng.w2i.get(w)
+                idf = (1.0 / math.log(2.0 + eng.freq[wid])) if (wid is not None and wid > 0) else 1.2
+                cues.append((w, 3.0 * idf))
+            for w in ranked_toks[:2]:
+                subs = eng.find_substitutes(w, track=TRACK_EXT, top_k=2, max_frames=6)
+                for sw, _ in subs:
+                    swid = eng.w2i.get(sw)
+                    sidf = (1.0 / math.log(2.0 + eng.freq[swid])) if (swid is not None and swid > 0) else 1.0
+                    cues.append((sw, 1.3 * sidf))
+
+            ext_w = eng._contexts_matching_any(cues, TRACK_EXT)
+            if recent_rows:
+                for r in recent_rows:
+                    if 0 <= r < ext_w.shape[0]:
+                        ext_w[r] = 0.0
+            ext_w = ext_w * (eng.lengths >= 6).float()
+            top_k = min(32, int((ext_w > 0).sum().item()))
+            if top_k > 0:
+                _, idxs = torch.topk(ext_w, k=top_k)
+                pick = int(idxs[(tick_n * 7) % top_k].item())
+                recent_rows.append(pick)
+                chosen_base = eng._raw_texts[pick]
 
     imagined, swaps = eng.generate_by_substitution(chosen_base, n_swaps=2, seed=700 + tick_n * 13)
     t_now = eng.clock + 1.0
@@ -151,7 +183,7 @@ def associative_daydream_step(
     eng.add_context(fut_txt, t_start=t_now, t_end=t_now + 1.0, track=TRACK_FUT)
     eng.compile()
     swap_note = str([(a, "->", b) for a, b, _ in swaps]) if swaps else "[]"
-    return imagined, fut_txt, rep.novelty, f"{top_val} | swaps={swap_note}"
+    return imagined, fut_txt, rep.novelty, f"{top_val} | {hop_mode} | swaps={swap_note}"
 
 
 def _noncolliding_input(prompt: str, out_queue: List[str], out_lock: threading.Lock) -> str:
@@ -214,7 +246,7 @@ def main() -> None:
     print("Tip: For a split-pane browser UI (zero terminal clutter), run `python observatory.py`!")
     print("=" * 88)
     t0 = time.perf_counter()
-    eng = SubLM(window_size=16)
+    eng = SubLM(window_size=128)
 
     n_corpus = 0 if args.fresh else int(args.contexts)
     if n_corpus > 0:
