@@ -1,0 +1,381 @@
+{
+  "exp1": {
+    "tiger_fear_transfer_pass": true,
+    "squirrel_calm_transfer_pass": false,
+    "antonym_separation_pass": false,
+    "belief_revision_pass": true,
+    "tiger_valence": [
+      [
+        "felt",
+        38.728
+      ],
+      [
+        "[SELF]",
+        38.728
+      ],
+      [
+        "danger",
+        23.133
+      ],
+      [
+        "flee",
+        21.133
+      ],
+      [
+        "[FEAR]",
+        21.133
+      ]
+    ],
+    "squirrel_valence": [
+      [
+        "felt",
+        42.276
+      ],
+      [
+        "[SELF]",
+        42.276
+      ],
+      [
+        "peaceful",
+        21.933
+      ],
+      [
+        "curiosity",
+        21.933
+      ],
+      [
+        "safe",
+        21.933
+      ]
+    ],
+    "poison_valence": [
+      [
+        "felt",
+        29.25
+      ],
+      [
+        "[SELF]",
+        29.25
+      ],
+      [
+        "danger",
+        16.125
+      ],
+      [
+        "sickness",
+        9.375
+      ]
+    ],
+    "medicine_valence": [
+      [
+        "felt",
+        29.25
+      ],
+      [
+        "[SELF]",
+        29.25
+      ],
+      [
+        "danger",
+        13.125
+      ],
+      [
+        "seek",
+        9.375
+      ]
+    ],
+    "pluto_epi": [
+      [
+        "status",
+        94.0,
+        9.547
+      ],
+      [
+        "[FALSE]",
+        94.0,
+        9.0
+      ],
+      [
+        "reclassified",
+        94.0,
+        9.0
+      ],
+      [
+        "dwarf",
+        94.0,
+        9.0
+      ],
+      [
+        "[TRUE]",
+        59.0,
+        0.547
+      ]
+    ],
+    "continuous_ticks": [
+      {
+        "tick": 1,
+        "t": 97.0,
+        "track": "INT",
+        "text": "[SELF] feels [SELF] about a lion chased the deer near the river",
+        "novelty": 0.0746,
+        "arousal": 0.537,
+        "top_valence": "[SELF]"
+      },
+      {
+        "tick": 2,
+        "t": 98.5,
+        "track": "FUT",
+        "text": "[EXPECT] if a lion chased the deer causes the river then [SELF]",
+        "novelty": 0.0746,
+        "arousal": 0.537,
+        "top_valence": "[SELF]"
+      },
+      {
+        "tick": 3,
+        "t": 100.0,
+        "track": "FUT",
+        "text": "[EXPECT] if a bear chased the deer causes the river then [SELF]",
+        "novelty": 0.0759,
+        "arousal": 0.538,
+        "top_valence": "[SELF]"
+      },
+      {
+        "tick": 4,
+        "t": 101.5,
+        "track": "FUT",
+        "text": "[EXPECT] if a tiger chased the deer causes the river then [SELF]",
+        "novelty": 0.0758,
+        "arousal": 0.538,
+        "top_valence": "[SELF]"
+      }
+    ]
+  },
+  "exp2": {
+    "corpus": "WT-103(33,333) + TinyStories(1) + Dialogue(33,333)",
+    "blimp_n": 400,
+    "scaling": [
+      {
+        "contexts": 1000,
+        "vocab": 2949,
+        "vram_mb": 0.07,
+        "ingest_s": 0.02,
+        "query_ms": 4.1,
+        "blimp_acc": 50.0,
+        "blimp_strict": 0.0,
+        "blimp_ties": 400
+      },
+      {
+        "contexts": 10001,
+        "vocab": 14320,
+        "vram_mb": 0.72,
+        "ingest_s": 0.26,
+        "query_ms": 5.66,
+        "blimp_acc": 50.0,
+        "blimp_strict": 0.0,
+        "blimp_ties": 400
+      },
+      {
+        "contexts": 50000,
+        "vocab": 36476,
+        "vram_mb": 3.58,
+        "ingest_s": 1.53,
+        "query_ms": 6.32,
+        "blimp_acc": 50.0,
+        "blimp_strict": 0.0,
+        "blimp_ties": 400
+      },
+      {
+        "contexts": 66668,
+        "vocab": 41321,
+        "vram_mb": 4.77,
+        "ingest_s": 1.73,
+        "query_ms": 6.37,
+        "blimp_acc": 50.0,
+        "blimp_strict": 0.0,
+        "blimp_ties": 400
+      }
+    ],
+    "slot_probes": {
+      "the little ___ ran to her mother": [
+        [
+          "th",
+          771.0
+        ],
+        [
+          "s",
+          526.5
+        ],
+        [
+          "states",
+          454.5
+        ],
+        [
+          "also",
+          385.5
+        ],
+        [
+          "time",
+          331.5
+        ],
+        [
+          "season",
+          285.0
+        ]
+      ],
+      "the king sat on his ___": [
+        [
+          "first",
+          466.5
+        ],
+        [
+          "own",
+          283.5
+        ],
+        [
+          "career",
+          208.5
+        ],
+        [
+          "father",
+          174.0
+        ],
+        [
+          "wife",
+          174.0
+        ],
+        [
+          "family",
+          129.0
+        ]
+      ],
+      "in the sky the bright ___ shone": [
+        [
+          "th",
+          762.0
+        ],
+        [
+          "s",
+          513.0
+        ],
+        [
+          "states",
+          444.0
+        ],
+        [
+          "time",
+          310.5
+        ],
+        [
+          "season",
+          279.0
+        ],
+        [
+          "year",
+          249.0
+        ]
+      ],
+      "scientists discovered a new ___ in space": [
+        [
+          "york",
+          619.5
+        ],
+        [
+          "used",
+          379.5
+        ],
+        [
+          "released",
+          330.0
+        ],
+        [
+          "found",
+          298.5
+        ],
+        [
+          "zealand",
+          298.5
+        ],
+        [
+          "time",
+          276.0
+        ]
+      ],
+      "she was very ___ because she lost her toy": [
+        [
+          "first",
+          183.0
+        ],
+        [
+          "well",
+          63.0
+        ],
+        [
+          "only",
+          49.5
+        ],
+        [
+          "during",
+          48.0
+        ],
+        [
+          "released",
+          46.5
+        ],
+        [
+          "down",
+          40.5
+        ]
+      ]
+    },
+    "generations": [
+      {
+        "seed": "the little girl played with her happy dog in the park",
+        "generated": "the same girl played with her also dog in the park",
+        "swaps": [
+          [
+            "little",
+            "same",
+            1251.0
+          ],
+          [
+            "happy",
+            "also",
+            151.5
+          ]
+        ]
+      },
+      {
+        "seed": "the bright sun shone over the quiet blue sea",
+        "generated": "the first sun shone over the quiet states sea",
+        "swaps": [
+          [
+            "blue",
+            "states",
+            444.0
+          ],
+          [
+            "bright",
+            "first",
+            2697.0
+          ]
+        ]
+      },
+      {
+        "seed": "scientists studied the distant star with a large telescope",
+        "generated": "end studied the distant star with a new telescope",
+        "swaps": [
+          [
+            "large",
+            "new",
+            900.0
+          ],
+          [
+            "scientists",
+            "end",
+            301.5
+          ]
+        ]
+      }
+    ]
+  }
+}
