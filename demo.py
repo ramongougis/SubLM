@@ -279,16 +279,21 @@ def run_experiment_2(max_contexts: int = 100_000, blimp_n: int = 400) -> Dict:
         lats.sort()
         med_ms = lats[len(lats) // 2]
 
-        # Zero-parameter BLiMP minimal-pair grammaticality accuracy
+        # Zero-parameter BLiMP minimal-pair grammaticality accuracy (+ per-phenomenon breakdown on final scale)
         wins = 0
         ties = 0
-        for g, b, _ in blimp_pairs:
+        by_phen: Dict[str, List[float]] = {}
+        for g, b, ph in blimp_pairs:
             sg = eng.score_sentence_plausibility(g)
             sb = eng.score_sentence_plausibility(b)
             if sg > sb:
                 wins += 1
+                by_phen.setdefault(ph, []).append(1.0)
             elif sg == sb:
                 ties += 1
+                by_phen.setdefault(ph, []).append(0.5)
+            else:
+                by_phen.setdefault(ph, []).append(0.0)
         acc = 100.0 * (wins + 0.5 * ties) / max(len(blimp_pairs), 1)
         strict_acc = 100.0 * wins / max(len(blimp_pairs), 1)
         row = {
@@ -308,8 +313,15 @@ def run_experiment_2(max_contexts: int = 100_000, blimp_n: int = 400) -> Dict:
             f"BLiMP={row['blimp_acc']:5.2f}% (strict {row['blimp_strict']:5.2f}%, ties={ties})"
         )
         eng_full = eng
+        last_by_phen = {
+            k: {"n": len(v), "acc": round(100.0 * sum(v) / len(v), 1)}
+            for k, v in sorted(by_phen.items(), key=lambda kv: -sum(kv[1]) / len(kv[1]))
+        }
 
     assert eng_full is not None
+    print("\n[2-BLiMP] Breakdown by Linguistic Phenomenon at Full Scale (Local vs Long-Range):")
+    for ph, st in last_by_phen.items():
+        print(f"  {ph:32s} | n={st['n']:3d} | acc={st['acc']:5.1f}%")
     # Show emergent zero-training slot substitutions on the full GPU corpus
     probes = [
         "the little ___ ran to her mother",
@@ -342,6 +354,7 @@ def run_experiment_2(max_contexts: int = 100_000, blimp_n: int = 400) -> Dict:
         "corpus": src_desc,
         "blimp_n": len(blimp_pairs),
         "scaling": scaling_rows,
+        "blimp_by_phenomenon": last_by_phen,
         "slot_probes": probe_out,
         "generations": gen_out,
     }

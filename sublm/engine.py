@@ -505,7 +505,7 @@ class SubLM:
         max_ext_w = float(ext_w.max().item()) if ext_w.numel() > 0 else 0.0
         if max_ext_w > 0.0:
             active_ext_idx = torch.nonzero(ext_w >= 0.55 * max_ext_w, as_tuple=False).squeeze(-1)
-            causal_ext_idx = torch.nonzero(ext_w >= 0.25 * max_ext_w, as_tuple=False).squeeze(-1)
+            causal_ext_idx = torch.nonzero(ext_w >= 1.5, as_tuple=False).squeeze(-1)
         else:
             active_ext_idx = torch.empty((0,), dtype=torch.long, device=self.device)
             causal_ext_idx = active_ext_idx

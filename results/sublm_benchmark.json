@@ -1,114 +1,102 @@
 {
   "exp1": {
     "tiger_fear_transfer_pass": true,
-    "squirrel_calm_transfer_pass": false,
-    "antonym_separation_pass": false,
+    "squirrel_calm_transfer_pass": true,
+    "antonym_separation_pass": true,
     "belief_revision_pass": true,
     "tiger_valence": [
       [
-        "felt",
-        38.728
-      ],
-      [
-        "[SELF]",
-        38.728
-      ],
-      [
-        "danger",
-        23.133
-      ],
-      [
         "flee",
-        21.133
+        40.506
       ],
       [
         "[FEAR]",
-        21.133
+        40.506
+      ],
+      [
+        "danger",
+        40.506
       ]
     ],
     "squirrel_valence": [
       [
-        "felt",
-        42.276
-      ],
-      [
-        "[SELF]",
-        42.276
-      ],
-      [
         "peaceful",
-        21.933
+        40.784
       ],
       [
         "curiosity",
-        21.933
+        40.784
+      ],
+      [
+        "[CALM]",
+        40.784
       ],
       [
         "safe",
-        21.933
+        40.784
       ]
     ],
     "poison_valence": [
       [
-        "felt",
-        29.25
+        "sickness",
+        15.15
       ],
       [
-        "[SELF]",
-        29.25
+        "avoid",
+        15.15
       ],
       [
         "danger",
-        16.125
+        15.15
       ],
       [
-        "sickness",
-        9.375
+        "[PAIN]",
+        15.15
       ]
     ],
     "medicine_valence": [
       [
-        "felt",
-        29.25
-      ],
-      [
-        "[SELF]",
-        29.25
-      ],
-      [
-        "danger",
-        13.125
+        "comfort",
+        15.15
       ],
       [
         "seek",
-        9.375
+        15.15
+      ],
+      [
+        "healing",
+        15.15
+      ],
+      [
+        "[RELIEF]",
+        15.15
       ]
     ],
     "pluto_epi": [
       [
         "status",
         94.0,
-        9.547
+        14.851
       ],
       [
         "[FALSE]",
         94.0,
-        9.0
+        14.0
       ],
       [
         "reclassified",
         94.0,
-        9.0
+        14.0
       ],
       [
         "dwarf",
         94.0,
-        9.0
+        14.0
       ],
       [
         "[TRUE]",
         59.0,
-        0.547
+        0.851
       ]
     ],
     "continuous_ticks": [
@@ -116,263 +104,297 @@
         "tick": 1,
         "t": 97.0,
         "track": "INT",
-        "text": "[SELF] feels [SELF] about a lion chased the deer near the river",
-        "novelty": 0.0746,
-        "arousal": 0.537,
-        "top_valence": "[SELF]"
+        "text": "[SELF] feels flee about a lion chased the deer near the river",
+        "novelty": 0.0542,
+        "arousal": 0.527,
+        "top_valence": "flee"
       },
       {
         "tick": 2,
         "t": 98.5,
         "track": "FUT",
-        "text": "[EXPECT] if a lion chased the deer causes the river then [SELF]",
-        "novelty": 0.0746,
-        "arousal": 0.537,
-        "top_valence": "[SELF]"
+        "text": "[EXPECT] if a lion chased the deer ate the river then flee",
+        "novelty": 0.0542,
+        "arousal": 0.527,
+        "top_valence": "flee"
       },
       {
         "tick": 3,
         "t": 100.0,
         "track": "FUT",
-        "text": "[EXPECT] if a bear chased the deer causes the river then [SELF]",
-        "novelty": 0.0759,
-        "arousal": 0.538,
-        "top_valence": "[SELF]"
+        "text": "[EXPECT] if a tiger chased the deer ate the river then flee",
+        "novelty": 0.058,
+        "arousal": 0.529,
+        "top_valence": "flee"
       },
       {
         "tick": 4,
         "t": 101.5,
         "track": "FUT",
-        "text": "[EXPECT] if a tiger chased the deer causes the river then [SELF]",
-        "novelty": 0.0758,
-        "arousal": 0.538,
-        "top_valence": "[SELF]"
+        "text": "[EXPECT] if a wolf chased the deer ate the river then flee",
+        "novelty": 0.058,
+        "arousal": 0.529,
+        "top_valence": "flee"
       }
     ]
   },
   "exp2": {
-    "corpus": "WT-103(33,333) + TinyStories(1) + Dialogue(33,333)",
+    "corpus": "WT-103(33,333) + TinyStories(33,333) + Dialogue(33,333)",
     "blimp_n": 400,
     "scaling": [
       {
         "contexts": 1000,
         "vocab": 2949,
         "vram_mb": 0.07,
-        "ingest_s": 0.02,
-        "query_ms": 4.1,
-        "blimp_acc": 50.0,
-        "blimp_strict": 0.0,
-        "blimp_ties": 400
+        "ingest_s": 0.03,
+        "query_ms": 3.6,
+        "blimp_acc": 50.75,
+        "blimp_strict": 10.0,
+        "blimp_ties": 326
       },
       {
         "contexts": 10001,
         "vocab": 14320,
         "vram_mb": 0.72,
-        "ingest_s": 0.26,
-        "query_ms": 5.66,
-        "blimp_acc": 50.0,
-        "blimp_strict": 0.0,
-        "blimp_ties": 400
+        "ingest_s": 0.23,
+        "query_ms": 4.36,
+        "blimp_acc": 51.38,
+        "blimp_strict": 20.75,
+        "blimp_ties": 245
       },
       {
         "contexts": 50000,
         "vocab": 36476,
         "vram_mb": 3.58,
-        "ingest_s": 1.53,
-        "query_ms": 6.32,
-        "blimp_acc": 50.0,
-        "blimp_strict": 0.0,
-        "blimp_ties": 400
+        "ingest_s": 1.3,
+        "query_ms": 5.53,
+        "blimp_acc": 50.88,
+        "blimp_strict": 30.0,
+        "blimp_ties": 167
       },
       {
-        "contexts": 66668,
-        "vocab": 41321,
-        "vram_mb": 4.77,
-        "ingest_s": 1.73,
-        "query_ms": 6.37,
-        "blimp_acc": 50.0,
-        "blimp_strict": 0.0,
-        "blimp_ties": 400
+        "contexts": 99999,
+        "vocab": 41737,
+        "vram_mb": 7.15,
+        "ingest_s": 2.51,
+        "query_ms": 5.8,
+        "blimp_acc": 49.38,
+        "blimp_strict": 30.75,
+        "blimp_ties": 149
       }
     ],
+    "blimp_by_phenomenon": {
+      "s-selection": {
+        "n": 20,
+        "acc": 62.5
+      },
+      "filler_gap_dependency": {
+        "n": 71,
+        "acc": 60.6
+      },
+      "binding": {
+        "n": 61,
+        "acc": 55.7
+      },
+      "argument_structure": {
+        "n": 73,
+        "acc": 49.3
+      },
+      "control_raising": {
+        "n": 51,
+        "acc": 49.0
+      },
+      "ellipsis": {
+        "n": 20,
+        "acc": 47.5
+      },
+      "island_effects": {
+        "n": 84,
+        "acc": 39.9
+      },
+      "npi_licensing": {
+        "n": 20,
+        "acc": 20.0
+      }
+    },
     "slot_probes": {
       "the little ___ ran to her mother": [
         [
-          "th",
-          771.0
+          "girl",
+          2191.497
         ],
         [
-          "s",
-          526.5
+          "boy",
+          583.6
         ],
         [
-          "states",
-          454.5
+          "bird",
+          127.515
         ],
         [
-          "also",
-          385.5
+          "fish",
+          103.055
         ],
         [
-          "time",
-          331.5
+          "girl's",
+          80.823
         ],
         [
-          "season",
-          285.0
+          "mouse",
+          76.092
         ]
       ],
       "the king sat on his ___": [
         [
-          "first",
-          466.5
+          "face",
+          171.809
+        ],
+        [
+          "mom",
+          105.21
         ],
         [
           "own",
-          283.5
+          63.112
         ],
         [
-          "career",
-          208.5
+          "friends",
+          54.536
         ],
         [
-          "father",
-          174.0
+          "shoes",
+          53.162
         ],
         [
-          "wife",
-          174.0
-        ],
-        [
-          "family",
-          129.0
+          "way",
+          50.566
         ]
       ],
       "in the sky the bright ___ shone": [
         [
-          "th",
-          762.0
+          "sunlight",
+          14.685
         ],
         [
-          "s",
-          513.0
+          "sun",
+          14.534
         ],
         [
-          "states",
-          444.0
+          "rabbit",
+          13.099
         ],
         [
-          "time",
-          310.5
+          "green",
+          9.709
         ],
         [
-          "season",
-          279.0
+          "light",
+          9.533
         ],
         [
-          "year",
-          249.0
+          "coloring",
+          8.312
         ]
       ],
       "scientists discovered a new ___ in space": [
         [
+          "friend",
+          250.418
+        ],
+        [
           "york",
-          619.5
+          143.826
         ],
         [
-          "used",
-          379.5
-        ],
-        [
-          "released",
-          330.0
-        ],
-        [
-          "found",
-          298.5
+          "toy",
+          126.477
         ],
         [
           "zealand",
-          298.5
+          120.912
         ],
         [
-          "time",
-          276.0
+          "herb",
+          116.394
+        ],
+        [
+          "constitution",
+          115.011
         ]
       ],
       "she was very ___ because she lost her toy": [
         [
-          "first",
-          183.0
+          "sad",
+          1502.446
         ],
         [
-          "well",
-          63.0
+          "excited",
+          1328.013
         ],
         [
-          "only",
-          49.5
+          "happy",
+          805.841
         ],
         [
-          "during",
-          48.0
+          "worried",
+          389.123
         ],
         [
-          "released",
-          46.5
+          "healthy",
+          379.001
         ],
         [
-          "down",
-          40.5
+          "relieved",
+          362.652
         ]
       ]
     },
     "generations": [
       {
         "seed": "the little girl played with her happy dog in the park",
-        "generated": "the same girl played with her also dog in the park",
+        "generated": "the other girl played with her mom dog in the park",
         "swaps": [
           [
             "little",
-            "same",
-            1251.0
+            "other",
+            108.358
           ],
           [
             "happy",
-            "also",
-            151.5
+            "mom",
+            211.081
           ]
         ]
       },
       {
         "seed": "the bright sun shone over the quiet blue sea",
-        "generated": "the first sun shone over the quiet states sea",
+        "generated": "the first sun shone over the quiet beauty sea",
         "swaps": [
           [
             "blue",
-            "states",
-            444.0
+            "beauty",
+            5.759
           ],
           [
             "bright",
             "first",
-            2697.0
+            198.279
           ]
         ]
       },
       {
         "seed": "scientists studied the distant star with a large telescope",
-        "generated": "end studied the distant star with a new telescope",
+        "generated": "creutz studied the distant star with a big telescope",
         "swaps": [
           [
             "large",
-            "new",
-            900.0
+            "big",
+            469.238
           ],
           [
             "scientists",
-            "end",
-            301.5
+            "creutz",
+            5.695
           ]
         ]
       }
