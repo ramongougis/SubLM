@@ -851,16 +851,22 @@ class SubLM:
         return p.stat().st_size / (1024.0 * 1024.0)
 
     def load_state(self, path: str | Path) -> Dict:
-        """Reload all saved contexts, timestamps, tracks, and concept vocab into GPU VRAM in <1s."""
+        """Reload all saved contexts, timestamps, tracks, and concept vocab into GPU VRAM in <1s.
+        Automatically right-pads narrower checkpoints (e.g. W=16 -> W=128) so zero memories are lost!"""
         p = Path(path)
         payload = torch.load(p, map_location="cpu", weights_only=False)
-        self.W = int(payload["W"])
+        saved_w = int(payload["W"])
+        target_w = max(self.W, saved_w)
+        self.W = target_w
         self.clock = float(payload["clock"])
         self.i2w = list(payload["i2w"])
         self.w2i = {w: i for i, w in enumerate(self.i2w)}
         self.first_seen = list(payload["first_seen"])
         self.freq = list(payload["freq"])
         toks_cpu = payload["tokens"].to(torch.int32)
+        if toks_cpu.shape[1] < target_w:
+            pad_cols = torch.zeros((toks_cpu.shape[0], target_w - toks_cpu.shape[1]), dtype=torch.int32)
+            toks_cpu = torch.cat([toks_cpu, pad_cols], dim=1)
         t0_cpu = payload["t_start"].to(torch.float32)
         t1_cpu = payload["t_end"].to(torch.float32)
         tr_cpu = payload["track"].to(torch.int8)

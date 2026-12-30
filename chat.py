@@ -67,12 +67,12 @@ def _seed_experiential_timeline(eng: SubLM) -> None:
     eng.add_context("pluto planet status [FALSE] reclassified dwarf", t_start=80.5, t_end=84.0, track=TRACK_EPI)
 
 
-def split_sentences(raw: str) -> List[str]:
+def split_sentences(raw: str, max_chars: int = 750) -> List[str]:
     parts = re.split(r"(?<=[.!?])\s+|\n+", raw.strip())
     out = []
     for p in parts:
         s = re.sub(r"\s+", " ", p.strip())
-        if 8 <= len(s) <= 280 and sum(ch.isalpha() for ch in s) >= 5:
+        if 8 <= len(s) <= max_chars and sum(ch.isalpha() for ch in s) >= 5:
             out.append(s)
     return out
 
@@ -237,6 +237,7 @@ def _noncolliding_input(prompt: str, out_queue: List[str], out_lock: threading.L
 def main() -> None:
     ap = argparse.ArgumentParser(description="SubLM Interactive Live Multi-Track CLI")
     ap.add_argument("--contexts", type=int, default=30_000, help="Real English contexts to stream into VRAM")
+    ap.add_argument("--window", type=int, default=128, help="Fixed token window width W per context")
     ap.add_argument("--fresh", action="store_true", help="Load only the tiny seed experiential timeline")
     ap.add_argument("--auto", action="store_true", help="Start with continuous associative background loop ON")
     args = ap.parse_args()
@@ -246,7 +247,7 @@ def main() -> None:
     print("Tip: For a split-pane browser UI (zero terminal clutter), run `python observatory.py`!")
     print("=" * 88)
     t0 = time.perf_counter()
-    eng = SubLM(window_size=128)
+    eng = SubLM(window_size=args.window)
 
     n_corpus = 0 if args.fresh else int(args.contexts)
     if n_corpus > 0:

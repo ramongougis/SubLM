@@ -286,13 +286,14 @@ def main() -> None:
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=8766)
     ap.add_argument("--contexts", type=int, default=60_000, help="Real English contexts to stream into VRAM")
+    ap.add_argument("--window", type=int, default=128, help="Fixed token window width W per context")
     ap.add_argument("--auto", action="store_true", help="Start with continuous associative daydreaming ON")
     ap.add_argument("--fresh", action="store_true", help="Ignore saved results/sublm_state.pt checkpoint and start fresh")
     ap.add_argument("--state", default="", help="Optional custom checkpoint path (default: results/sublm_state.pt)")
     args = ap.parse_args()
 
     t0 = time.perf_counter()
-    eng = SubLM(window_size=16)
+    eng = SubLM(window_size=args.window)
     state_path = Path(args.state) if args.state else (REPO_ROOT / "results" / "sublm_state.pt")
     ingested_docs: Dict[str, float] = {}
 
