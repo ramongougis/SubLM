@@ -108,13 +108,16 @@ python demo.py --max-contexts 100000 --blimp-n 400
 # 2. Pure-symbolic L0/L1/L2 hierarchy + optional frozen WaveletLM hybrid BLiMP ablation
 python bench_hierarchy.py --max-contexts 100000 --blimp-n 400
 
-# 3. Interactive Live Multi-Track Observatory (EXT / INT / EPI / FUT + continuous /auto loop!)
+# 3. Interactive Live Multi-Track Observatory (split-pane browser UI on http://127.0.0.1:8766!)
+python observatory.py --contexts 100000 --auto
+
+# 4. Terminal CLI (non-colliding input + /teach, /load <file_or_dir>, /feel, /believe, /fill, /zoom)
 python chat.py                  # 30K real contexts + experiential timeline
-python chat.py --auto           # Start with continuous background INT/FUT thinking ON
+python chat.py --auto           # Continuous associative background loop ON
 python chat.py --fresh          # Blank-slate experiential timeline only
 ```
 
-Inside `chat.py`, type any external stimulus or use `/feel <emotion>`, `/believe <fact> [TRUE|FALSE]`, `/expect <text>`, `/fill <sentence with ___>`, `/sub <word>`, `/zoom <sentence>`, `/auto on|off`, and `/status`.
+Inside `observatory.py` or `chat.py`, you can teach new material live via the **Teach Live** box, `/teach <text>`, `/load <file_or_folder>`, or by dropping `.txt` / `.md` / `.jsonl` / `.pdf` files into `SubLM/docs/` for instant `O(N)` VRAM ingestion.
 
 Runs automatically on CUDA if available (otherwise CPU). If local `WT-103` / `TinyStories` / `BLiMP` files are not present, scripts fall back cleanly to HuggingFace `wikitext-2` and an embedded minimal-pair test set.
 

@@ -1,39 +1,32 @@
 # Copyright 2025-2026 Ramon Gougis
 # Licensed under the Apache License, Version 2.0
 
-"""chat.py — Interactive Live Prompt & Continuous Multi-Track Observatory for SubLM.
+"""chat.py — Interactive Live Prompt & Multi-Track CLI for SubLM.
 
-Talk to SubLM in real time and watch its four overlapping tracks (EXT / INT / EPI / FUT)
-operate purely from Concepts, Contexts, Time, and GPU-Parallel Substitution!
+Includes:
+  - Associative daydream drift (no more 1-word repetition loops!)
+  - Clean Windows/POSIX non-colliding input (never breaks text while typing!)
+  - Live teaching commands: `/teach <text>`, `/load <file_or_dir>`, `/save`, `/feel`, `/believe`,
+    `/expect`, `/fill`, `/sub`, `/zoom`, `/auto on|off`, `/status`, `/quit`.
 
-Commands:
-  <any text>                 Inject an EXT stimulus (preempts idle thinking immediately!)
-  /feel <words>              Bind an simultaneous INT emotional/valence state to the current moment
-  /believe <text> [TRUE|FALSE] Record a timestamped EPI truth/belief revision (recency overrides past!)
-  /expect <text>             Record a prospective FUT expectation
-  /fill <sent with ___>      Run <6 ms GPU aligned-window slot substitution
-  /sub <concept>             Show top structural substitutes for a concept
-  /zoom <sentence>           Show L0 (words) -> L1 (subst classes) -> L2 (Harris subcontexts) compression!
-  /auto on|off               Toggle continuous background INT/FUT thinking loop
-  /status                    Show clock, VRAM, context counts per track, and hierarchy stats
-  /quit                      Exit cleanly
-
-Usage:
-  python chat.py                        # Load seed experiential timeline + 30K real English contexts
-  python chat.py --contexts 100000      # Full 100K real contexts (~7.2 MB VRAM)
-  python chat.py --fresh                # Start as a blank-slate newborn with only the seed timeline
+For a full split-pane live browser UI (runs cleanly alongside Langlands on port 8766), use:
+  python observatory.py --contexts 100000
 """
 
 from __future__ import annotations
 
 import argparse
+from collections import deque
 from pathlib import Path
-import queue
+import re
 import sys
 import threading
 import time
-from typing import Optional
+from typing import Deque, List, Optional, Tuple
 
+import torch
+
+from demo import _load_real_sentences
 from sublm import (
     HierarchicalSubcontextCompressor,
     SubLM,
@@ -42,12 +35,11 @@ from sublm import (
     TRACK_FUT,
     TRACK_INT,
 )
-from sublm.engine import tokenize
-from demo import _load_real_sentences
+from sublm.engine import _FUNCTION_WORDS, tokenize
 
 
 def _seed_experiential_timeline(eng: SubLM) -> None:
-    """Seed a small grounded EXT/INT/EPI/FUT experiential history so valence & belief revision work live."""
+    """Seed grounded EXT/INT/EPI/FUT episodes so valence & temporal belief revision work live."""
     eng.add_context("a wolf chased the deer near the river", t_start=0.0, t_end=4.0, track=TRACK_EXT)
     eng.add_context("[SELF] felt [FEAR] danger flee immediately", t_start=0.5, t_end=4.0, track=TRACK_INT)
     eng.add_context("a wolf causes injury because teeth bite", t_start=1.0, t_end=4.0, track=TRACK_EXT)
@@ -75,15 +67,151 @@ def _seed_experiential_timeline(eng: SubLM) -> None:
     eng.add_context("pluto planet status [FALSE] reclassified dwarf", t_start=80.5, t_end=84.0, track=TRACK_EPI)
 
 
+def split_sentences(raw: str) -> List[str]:
+    parts = re.split(r"(?<=[.!?])\s+|\n+", raw.strip())
+    out = []
+    for p in parts:
+        s = re.sub(r"\s+", " ", p.strip())
+        if 8 <= len(s) <= 280 and sum(ch.isalpha() for ch in s) >= 5:
+            out.append(s)
+    return out
+
+
+def extract_file_sentences(path: Path, max_sents: int = 5000) -> List[str]:
+    """Read sentences from .txt, .md, .jsonl, or .pdf (via PyMuPDF if installed)."""
+    suf = path.suffix.lower()
+    raw = ""
+    if suf in (".txt", ".md"):
+        raw = path.read_text(encoding="utf-8", errors="ignore")
+    elif suf == ".pdf":
+        try:
+            import fitz  # PyMuPDF
+            doc = fitz.open(str(path))
+            pages = [page.get_text("text") for page in doc]
+            doc.close()
+            raw = "\n".join(pages)
+        except Exception as exc:
+            print(f"  [WARN] Could not read PDF {path.name}: {exc}")
+            return []
+    elif suf == ".jsonl":
+        import json
+        chunks = []
+        with path.open("r", encoding="utf-8", errors="ignore") as fh:
+            for line in fh:
+                try:
+                    obj = json.loads(line)
+                    chunks.append(str(obj.get("text", obj.get("sentence", ""))))
+                except Exception:
+                    continue
+        raw = "\n".join(chunks)
+    sents = split_sentences(raw)
+    if len(sents) > max_sents:
+        step = len(sents) / float(max_sents)
+        sents = [sents[int(i * step)] for i in range(max_sents)]
+    return sents
+
+
+def associative_daydream_step(
+    eng: SubLM,
+    seed_text: str,
+    recent_rows: Deque[int],
+    tick_n: int,
+) -> Tuple[str, str, float, str]:
+    """Associative background step: hops to a fresh related EXT memory (avoiding repeats!)
+    and applies structural substitution so thoughts evolve organically instead of looping!"""
+    eng.compile()
+    toks = [w for w in tokenize(seed_text) if w not in _FUNCTION_WORDS and not w.startswith("[")]
+    chosen_base = seed_text
+    if toks and eng.num_contexts > 20:
+        # Score EXT contexts containing any cue word (or its top structural substitute!)
+        cues: List[Tuple[str, float]] = [(w, 2.0) for w in toks[:4]]
+        for w in toks[:2]:
+            subs = eng.find_substitutes(w, track=TRACK_EXT, top_k=2, max_frames=6)
+            for sw, _ in subs:
+                cues.append((sw, 1.2))
+        ext_w = eng._contexts_matching_any(cues, TRACK_EXT)
+        # Exclude recently visited row indices + very short stubs
+        if recent_rows:
+            for r in recent_rows:
+                if 0 <= r < ext_w.shape[0]:
+                    ext_w[r] = 0.0
+        ext_w = ext_w * (eng.lengths >= 6).float()
+        top_k = min(24, int((ext_w > 0).sum().item()))
+        if top_k > 0:
+            vals, idxs = torch.topk(ext_w, k=top_k)
+            pick = int(idxs[tick_n % top_k].item())
+            recent_rows.append(pick)
+            chosen_base = eng._raw_texts[pick]
+
+    imagined, swaps = eng.generate_by_substitution(chosen_base, n_swaps=2, seed=700 + tick_n * 13)
+    t_now = eng.clock + 1.0
+    rep = eng.propagate_experience(imagined, t_now=t_now, record_ext=False)
+    top_val = rep.internal_valence[0][0] if rep.internal_valence else "curious"
+    fut_txt = f"[EXPECT] {imagined}"
+    eng.add_context(fut_txt, t_start=t_now, t_end=t_now + 1.0, track=TRACK_FUT)
+    eng.compile()
+    swap_note = str([(a, "->", b) for a, b, _ in swaps]) if swaps else "[]"
+    return imagined, fut_txt, rep.novelty, f"{top_val} | swaps={swap_note}"
+
+
+def _noncolliding_input(prompt: str, out_queue: List[str], out_lock: threading.Lock) -> str:
+    """Windows-safe line reader that NEVER lets background prints tear through your typing!
+    Background thoughts print cleanly ONLY when your current input buffer is empty, or right after Enter."""
+    if sys.platform != "win32":
+        return input(prompt)
+    import msvcrt
+
+    buf: List[str] = []
+    sys.stdout.write(prompt)
+    sys.stdout.flush()
+    while True:
+        # Flush background messages ONLY when the user isn't mid-sentence (empty buffer)!
+        if not buf:
+            pending: List[str] = []
+            with out_lock:
+                if out_queue:
+                    pending = list(out_queue)
+                    out_queue.clear()
+            if pending:
+                sys.stdout.write("\r" + " " * (len(prompt) + 4) + "\r")
+                for msg in pending:
+                    sys.stdout.write(msg + "\n")
+                sys.stdout.write(prompt)
+                sys.stdout.flush()
+
+        if msvcrt.kbhit():
+            ch = msvcrt.getwch()
+            if ch in ("\r", "\n"):
+                sys.stdout.write("\n")
+                sys.stdout.flush()
+                return "".join(buf)
+            elif ch == "\x03":  # Ctrl+C
+                raise KeyboardInterrupt
+            elif ch == "\x08":  # Backspace
+                if buf:
+                    buf.pop()
+                    sys.stdout.write("\b \b")
+                    sys.stdout.flush()
+            elif ch in ("\x00", "\xe0"):  # Special key prefix (arrows, etc.)
+                _ = msvcrt.getwch()
+            elif ch >= " ":
+                buf.append(ch)
+                sys.stdout.write(ch)
+                sys.stdout.flush()
+        else:
+            time.sleep(0.03)
+
+
 def main() -> None:
-    ap = argparse.ArgumentParser(description="SubLM Interactive Live Multi-Track Observatory")
-    ap.add_argument("--contexts", type=int, default=30_000, help="Real English contexts to stream into VRAM (0 = seed only)")
-    ap.add_argument("--fresh", action="store_true", help="Load only the tiny seed experiential timeline (no corpus)")
-    ap.add_argument("--auto", action="store_true", help="Start with continuous background INT/FUT thinking enabled")
+    ap = argparse.ArgumentParser(description="SubLM Interactive Live Multi-Track CLI")
+    ap.add_argument("--contexts", type=int, default=30_000, help="Real English contexts to stream into VRAM")
+    ap.add_argument("--fresh", action="store_true", help="Load only the tiny seed experiential timeline")
+    ap.add_argument("--auto", action="store_true", help="Start with continuous associative background loop ON")
     args = ap.parse_args()
 
     print("=" * 88)
-    print("SubLM Live Multi-Track Observatory  (EXT / INT / EPI / FUT | Zero Weights)")
+    print("SubLM Live Multi-Track CLI  (EXT / INT / EPI / FUT | Zero Weights)")
+    print("Tip: For a split-pane browser UI (zero terminal clutter), run `python observatory.py`!")
     print("=" * 88)
     t0 = time.perf_counter()
     eng = SubLM(window_size=16)
@@ -95,9 +223,7 @@ def main() -> None:
             eng.ingest_corpus(sents, track=TRACK_EXT, max_contexts=n_corpus)
             print(f"Loaded {eng.num_contexts:,} corpus contexts ({src}) into {eng.device} ({eng.vram_mb():.2f} MB VRAM)")
 
-    # Add grounded multi-track experiential episodes AFTER corpus so timestamps are clean & recent
-    base_t = eng.clock + 10.0
-    eng.clock = base_t
+    eng.clock = eng.clock + 10.0
     _seed_experiential_timeline(eng)
     eng.compile()
 
@@ -107,19 +233,23 @@ def main() -> None:
         st = hier.fit_and_compress(eng)
         print(
             f"Built L0->L1->L2 Hierarchy in {st.build_s:.2f}s | {st.n_classes} classes | "
-            f"{st.n_collapsed_rules} Harris rules | mean len {st.mean_len_l0:.1f} -> {st.mean_len_l2:.1f} ({st.compression_ratio:.2f}x)"
+            f"{st.n_collapsed_rules} Harris rules | mean len {st.mean_len_l0:.1f} -> {st.mean_len_l2:.1f}"
         )
 
     print(f"[Ready in {time.perf_counter() - t0:.2f}s | clock t={eng.clock:.1f}]")
-    print("Type any EXT stimulus, or: /feel /believe /expect /fill /sub /zoom /auto on|off /status /quit\n")
+    print("Commands: /teach <text> | /load <file_or_dir> | /feel <emo> | /believe <fact>")
+    print("          /fill <... ___ ...> | /sub <word> | /zoom <sent> | /auto on|off | /status | /quit\n")
 
     lock = threading.Lock()
+    out_lock = threading.Lock()
+    bg_queue: List[str] = []
     auto_enabled = threading.Event()
     if args.auto:
         auto_enabled.set()
     stop_flag = threading.Event()
     last_stimulus = ["a tiger chased the deer near the camp"]
     last_t = [eng.clock]
+    recent_rows: Deque[int] = deque(maxlen=64)
 
     def _print_report(stim: str, record: bool = True) -> None:
         with lock:
@@ -144,8 +274,6 @@ def main() -> None:
             print(f"  [EPI] Subjective truth : {epi_str}")
         if rep.causal_links:
             print(f"  [CAU] Causal memories  : {rep.causal_links[:2]}")
-        if rep.future_expectations:
-            print(f"  [FUT] Expectations     : {rep.future_expectations[:2]}")
         if swaps:
             print(f"  [GEN] Sub-synthesis    : {novel_gen}  {[(a, '->', b) for a, b, _ in swaps]}")
         print()
@@ -157,23 +285,16 @@ def main() -> None:
                 continue
             if stop_flag.is_set():
                 break
-            time.sleep(3.5)
+            time.sleep(4.0)
             if not auto_enabled.is_set() or stop_flag.is_set():
                 continue
             tick_n += 1
             with lock:
-                seed_s = last_stimulus[0]
-                t_now = eng.clock + 1.0
-                imagined, swaps = eng.generate_by_substitution(seed_s, n_swaps=1, seed=500 + tick_n)
-                rep = eng.propagate_experience(imagined, t_now=t_now, record_ext=False)
-                top_val = rep.internal_valence[0][0] if rep.internal_valence else "curious"
-                fut_txt = f"[EXPECT] if {imagined} then {top_val}"
-                eng.add_context(fut_txt, t_start=t_now, t_end=t_now + 1.0, track=TRACK_FUT)
-                eng.compile()
-                last_stimulus[0] = imagined
-            print(f"\n  [AUTO-FUT tick={tick_n} t={t_now:.1f} | nov={rep.novelty:.2f}] {fut_txt}")
-            sys.stdout.write("sublm> ")
-            sys.stdout.flush()
+                nxt, fut_txt, nov, meta = associative_daydream_step(eng, last_stimulus[0], recent_rows, tick_n)
+                last_stimulus[0] = nxt
+                t_now = eng.clock
+            with out_lock:
+                bg_queue.append(f"  [AUTO-FUT tick={tick_n} t={t_now:.1f} | nov={nov:.2f} | {meta}] {fut_txt}")
 
     bg = threading.Thread(target=_bg_thinker, name="SubLMAutoMind", daemon=True)
     bg.start()
@@ -181,8 +302,8 @@ def main() -> None:
     try:
         while True:
             try:
-                line = input("sublm> ").strip()
-            except EOFError:
+                line = _noncolliding_input("sublm> ", bg_queue, out_lock).strip()
+            except (EOFError, KeyboardInterrupt):
                 break
             if not line:
                 continue
@@ -203,16 +324,48 @@ def main() -> None:
                 arg = line[5:].strip().lower()
                 if arg in ("on", "1", "true"):
                     auto_enabled.set()
-                    print("  Continuous background INT/FUT loop: ON\n")
+                    print("  Continuous associative loop: ON (prints only between your inputs!)\n")
                 elif arg in ("off", "0", "false"):
                     auto_enabled.clear()
-                    print("  Continuous background INT/FUT loop: OFF (reactive-only)\n")
+                    print("  Continuous associative loop: OFF (reactive-only)\n")
                 else:
                     print("  Usage: /auto on | /auto off\n")
+            elif line.startswith("/teach "):
+                raw = line[7:].strip()
+                sents = split_sentences(raw) or [raw]
+                with lock:
+                    for s in sents:
+                        eng.add_context(s, track=TRACK_EXT, duration=1.0)
+                    eng.compile()
+                    vmb = eng.vram_mb()
+                    tot = eng.num_contexts
+                print(f"  [TAUGHT] +{len(sents)} EXT context(s) instantly -> total={tot:,} ({vmb:.2f} MB VRAM)\n")
+            elif line.startswith("/load "):
+                target = Path(line[6:].strip().strip('"'))
+                if not target.exists():
+                    print(f"  Path not found: {target}\n")
+                    continue
+                files = [target] if target.is_file() else [
+                    p for p in sorted(target.rglob("*")) if p.is_file() and p.suffix.lower() in (".txt", ".md", ".pdf", ".jsonl")
+                ]
+                t_l = time.perf_counter()
+                added_total = 0
+                with lock:
+                    for fp in files:
+                        sents = extract_file_sentences(fp, max_sents=5000)
+                        for s in sents:
+                            eng.add_context(s, track=TRACK_EXT, duration=1.0)
+                        added_total += len(sents)
+                    eng.compile()
+                    vmb = eng.vram_mb()
+                    tot = eng.num_contexts
+                print(
+                    f"  [LOADED] {len(files)} file(s) -> +{added_total:,} contexts in {time.perf_counter()-t_l:.2f}s "
+                    f"(total={tot:,}, VRAM={vmb:.2f} MB)\n"
+                )
             elif line.startswith("/feel "):
                 emo = line[6:].strip()
                 with lock:
-                    # Overlap with the most recent EXT context timestamp!
                     t0_f = max(0.0, last_t[0])
                     eng.add_context(f"[SELF] felt {emo}", t_start=t0_f, t_end=t0_f + 1.5, track=TRACK_INT)
                     eng.compile()
@@ -238,7 +391,7 @@ def main() -> None:
                     continue
                 with lock:
                     tq = time.perf_counter()
-                    cands, sup = eng.substitute_in_context(q, top_k=8, content_only=True)
+                    cands, _ = eng.substitute_in_context(q, top_k=8, content_only=True)
                     ms = (time.perf_counter() - tq) * 1000.0
                 print(f"  [FILL {ms:.2f} ms] {[w for w, _ in cands]}\n")
             elif line.startswith("/sub "):
