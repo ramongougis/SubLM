@@ -1,0 +1,284 @@
+{
+  "corpus": "WT-103(33,333) + TinyStories(33,333) + Dialogue(33,333)",
+  "contexts": 100000,
+  "blimp_n": 400,
+  "hierarchy_stats": {
+    "n_anchors": 137,
+    "n_classes": 64,
+    "n_collapsed_rules": 120,
+    "mean_len_l0": 11.24,
+    "mean_len_l1": 11.24,
+    "mean_len_l2": 9.51,
+    "compression_ratio": 1.18,
+    "build_s": 6.23,
+    "sample_classes": {
+      "[C_06]": [
+        "1",
+        "2",
+        "3",
+        "5",
+        "4",
+        "6"
+      ],
+      "[C_13]": [
+        "we",
+        "later",
+        "just",
+        "now",
+        "however",
+        "it's"
+      ],
+      "[C_50]": [
+        "three",
+        "your",
+        "my",
+        "four",
+        "five",
+        "six"
+      ],
+      "[C_60]": [
+        "ben",
+        "played",
+        "even",
+        "closed",
+        "daddy",
+        "co"
+      ],
+      "[C_54]": [
+        "found",
+        "became",
+        "heard",
+        "having",
+        "received",
+        "making"
+      ],
+      "[C_16]": [
+        "too",
+        "scared",
+        "seen",
+        "lost",
+        "careful",
+        "done"
+      ],
+      "[C_08]": [
+        "make",
+        "help",
+        "see",
+        "take",
+        "get",
+        "find"
+      ],
+      "[C_14]": [
+        "only",
+        "game",
+        "boy",
+        "world",
+        "old",
+        "park"
+      ]
+    },
+    "sample_rules": [
+      [
+        "the + [C_17]",
+        "[C_63]",
+        0.961
+      ],
+      [
+        "the + [C_05]",
+        "[C_50]",
+        0.783
+      ],
+      [
+        "the + [C_14]",
+        "[C_58]",
+        0.776
+      ],
+      [
+        "the + [C_24]",
+        "[C_58]",
+        0.859
+      ],
+      [
+        "[C_63] + of",
+        "[C_45]",
+        0.872
+      ],
+      [
+        "[C_14] + and",
+        "[C_05]",
+        0.935
+      ],
+      [
+        "[C_17] + of",
+        "[C_05]",
+        0.894
+      ],
+      [
+        "[C_05] + [C_14]",
+        "[C_14]",
+        0.981
+      ],
+      [
+        "[C_05] + [C_05]",
+        "[C_05]",
+        0.996
+      ],
+      [
+        "he + [C_61]",
+        "[C_13]",
+        0.951
+      ],
+      [
+        "a + [C_30]",
+        "[C_63]",
+        0.964
+      ],
+      [
+        "[C_05] + [C_24]",
+        "[C_14]",
+        0.989
+      ]
+    ]
+  },
+  "arms": {
+    "0_Flat_Baseline": {
+      "acc": 49.38,
+      "strict": 30.75,
+      "ties": 149,
+      "by_phenomenon": {
+        "argument_structure": 49.3,
+        "binding": 55.7,
+        "control_raising": 49.0,
+        "ellipsis": 47.5,
+        "filler_gap_dependency": 60.6,
+        "island_effects": 39.9,
+        "npi_licensing": 20.0,
+        "s-selection": 62.5
+      }
+    },
+    "1_L0_Cond_BOSEOS": {
+      "acc": 44.62,
+      "strict": 44.25,
+      "ties": 3,
+      "by_phenomenon": {
+        "argument_structure": 46.6,
+        "binding": 54.9,
+        "control_raising": 52.0,
+        "ellipsis": 50.0,
+        "filler_gap_dependency": 52.1,
+        "island_effects": 30.4,
+        "npi_licensing": 30.0,
+        "s-selection": 30.0
+      }
+    },
+    "2_L1_SubClasses": {
+      "acc": 51.12,
+      "strict": 50.5,
+      "ties": 5,
+      "by_phenomenon": {
+        "argument_structure": 58.2,
+        "binding": 52.5,
+        "control_raising": 43.1,
+        "ellipsis": 60.0,
+        "filler_gap_dependency": 66.2,
+        "island_effects": 38.1,
+        "npi_licensing": 15.0,
+        "s-selection": 70.0
+      }
+    },
+    "3_L2_HarrisFold": {
+      "acc": 53.62,
+      "strict": 53.0,
+      "ties": 5,
+      "by_phenomenon": {
+        "argument_structure": 63.7,
+        "binding": 54.1,
+        "control_raising": 43.1,
+        "ellipsis": 50.0,
+        "filler_gap_dependency": 62.0,
+        "island_effects": 47.6,
+        "npi_licensing": 25.0,
+        "s-selection": 70.0
+      }
+    },
+    "4_SubLM_L0L1L2_0Params": {
+      "acc": 50.12,
+      "strict": 50.0,
+      "ties": 1,
+      "by_phenomenon": {
+        "argument_structure": 58.9,
+        "binding": 55.7,
+        "control_raising": 46.1,
+        "ellipsis": 50.0,
+        "filler_gap_dependency": 57.7,
+        "island_effects": 38.1,
+        "npi_licensing": 25.0,
+        "s-selection": 60.0
+      }
+    },
+    "5_WaveletLM_24M_Only": {
+      "acc": 58.0,
+      "strict": 58.0,
+      "ties": 0,
+      "by_phenomenon": {
+        "argument_structure": 45.2,
+        "binding": 67.2,
+        "control_raising": 60.8,
+        "ellipsis": 95.0,
+        "filler_gap_dependency": 66.2,
+        "island_effects": 50.0,
+        "npi_licensing": 30.0,
+        "s-selection": 65.0
+      }
+    },
+    "6_Hybrid_SubLM_plus_WaveletLM": {
+      "acc": 55.25,
+      "strict": 55.25,
+      "ties": 0,
+      "by_phenomenon": {
+        "argument_structure": 43.8,
+        "binding": 62.3,
+        "control_raising": 60.8,
+        "ellipsis": 80.0,
+        "filler_gap_dependency": 64.8,
+        "island_effects": 48.8,
+        "npi_licensing": 15.0,
+        "s-selection": 70.0
+      }
+    }
+  },
+  "wavelet_lsh_demo": {
+    "keys": [
+      [
+        "[WL_D6]",
+        "a hungry wolf chased the frightened deer near the dark river"
+      ],
+      [
+        "[WL_9E]",
+        "a fierce bear hunted the injured elk beside the forest stream"
+      ],
+      [
+        "[WL_99]",
+        "the little girl laughed happily with her puppy in the sunny park"
+      ],
+      [
+        "[WL_09]",
+        "the young boy smiled joyfully while playing with his kitten outside"
+      ],
+      [
+        "[WL_63]",
+        "astronomers discovered a distant exoplanet orbiting a faint star"
+      ],
+      [
+        "[WL_63]",
+        "scientists observed a newly formed galaxy through a space telescope"
+      ]
+    ],
+    "within_pair_cos": [
+      0.93,
+      0.874,
+      0.863
+    ],
+    "cross_pair_cos_mean": 0.658
+  }
+}

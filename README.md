@@ -75,23 +75,56 @@ Streaming `99,999` real English sentences (`33,333` WikiText-103 + `33,333` Tiny
 
 **Takeaway:** Scaling flat aligned windows (`1K → 100K` in `7.15 MB` VRAM, `5.8 ms` query time) immediately unlocks **local lexical semantics, zero-shot slot filling, and cross-track valence/truth propagation**, *and* exposes the exact structural boundary where **hierarchical subcontext substitution** (compressing whole phrases/clauses into substitutable concept IDs) is required for long-range grammar (`island_effects`, `npi_licensing`).
 
+### Experiment 3 — Hierarchical Subcontext Compression (`L0 → L1 → L2`) & Minimal WaveletLM Hybrid (`bench_hierarchy.py`)
+
+Directly testing Roadmap Item #1 on the exact same `99,999` real English contexts and `400` BLiMP minimal pairs:
+- **Level 1 (`sublm/hierarchy.py`, 0 neural weights, built in `6.23s`):** Unsupervised GPU spherical k-means over `(left1, right1)` flanking-frame signatures discovers `64` open-class substitution categories (`[C_06] → ['1','2','3','5','4','6']`, `[C_54] → ['found','became','heard','received']`) while keeping Zipf-top grammatical anchors (`no`, `ever`, `who`, `after`, `is`, `are`) exact.
+- **Level 2 (Harris Substitution-Invariant Constituent Collapse, 0 neural weights):** Discovers `120` contiguous spans whose external flanking frames match a single Level-1 concept class (e.g. `(the + [C_17]) → [C_63]` at `cos = 0.961`), folding mean context length `11.24 → 9.51` (`1.18×`) with zero parser or POS tags.
+- **Optional Minimal Frozen WaveletLM Bridge (`sublm/wavelet_bridge.py`):** Evaluates our frozen `24.91M` `WaveletLM v2 Micro` (trained on 20M WT-103 tokens) standalone and blended with SubLM, plus hashes Layer 5 coarse wavelet bands (`c_7, d_6, d_5`) into discrete SubLM concept keys `[WL_xx]`.
+
+| Arm | Overall BLiMP | Ties | `arg_struct` | `binding` | `ctrl_rais` | `ellipsis` | `filler_gap` | `island` | `npi_lic` | `s-select` |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `0_Flat_Baseline` (0 params) | 49.38% | 149 | 49.3% | 55.7% | 49.0% | 47.5% | 60.6% | 39.9% | 20.0% | 62.5% |
+| `1_L0_Cond_BOSEOS` (0 params) | 44.62% | 3 | 46.6% | 54.9% | 52.0% | 50.0% | 52.1% | 30.4% | **30.0%** | 30.0% |
+| `2_L1_SubClasses` (0 params) | 51.12% | 5 | 58.2% | 52.5% | 43.1% | 60.0% | **66.2%** | 38.1% | 15.0% | **70.0%** |
+| **`3_L2_HarrisFold` (0 params)** | **53.62%** | 5 | **63.7%** | 54.1% | 43.1% | 50.0% | 62.0% | **47.6%** | 25.0% | **70.0%** |
+| `4_SubLM_L0L1L2` (0 params) | 50.12% | 1 | 58.9% | 55.7% | 46.1% | 50.0% | 57.7% | 38.1% | 25.0% | 60.0% |
+| `5_WaveletLM_24M_Only` (24.9M frozen) | **58.00%** | 0 | 45.2% | **67.2%** | **60.8%** | **95.0%** | **66.2%** | **50.0%** | **30.0%** | 65.0% |
+| `6_Hybrid_SubLM+WaveletLM` (raw blend) | 55.25% | 0 | 43.8% | 62.3% | **60.8%** | 80.0% | 64.8% | 48.8% | 15.0% | **70.0%** |
+
+**Three Clear Empirical Takeaways:**
+1. **Pure-Symbolic Harris Hierarchy (`3_L2_HarrisFold`, 0 neural weights) works:** Climbing `49.38% → 53.62%` overall (`+4.24%`), cutting ties `149 → 5`, lifting **`island_effects` `+7.7%`** (`39.9% → 47.6%`), **`s-selection` `+7.5%`** (`62.5% → 70.0%`), and **`argument_structure` `+14.4%`** (`49.3% → 63.7%` — beating even `24.91M` WaveletLM by **`+18.5%`**!).
+2. **Genuine Complementarity Between Pure Substitution & WaveletLM:** `L2_HarrisFold` (0 params) dominates `argument_structure` (`63.7%` vs `45.2%`) and `s-selection` (`70.0%` vs `65.0%`), while `WaveletLM` dominates long-range `ellipsis` (`95.0%` vs `50.0%`), `binding` (`67.2%`), and `control_raising` (`60.8%`). Note that `4_SubLM_L0L1L2` and `6_Hybrid` were diluted by noisy sparse-word `L0` (`44.62%`), pointing cleanly to a direct `L2_Harris + WaveletLM` z-normalized blend next.
+3. **WaveletLM Coarse-Band (`s=0,1,2`) Abstract Concept Keys Generalize Across Disjoint Vocabularies:** On sentence pairs sharing **zero overlapping content words**, Layer 5 coarse wavelet bands produced **within-concept cosines `[0.930, 0.874, 0.863]`** vs. **cross-concept mean `0.658`** (`"astronomers discovered a distant exoplanet orbiting a faint star"` and `"scientists observed a newly formed galaxy through a space telescope"` hashed to the exact same 8-bit LSH bucket `[WL_63]`!).
+
 ---
 
 ## Quickstart
 
 ```bash
+# 1. Core 4-primitive verification + 100K-context GPU scaling benchmark
 python demo.py --max-contexts 100000 --blimp-n 400
+
+# 2. Pure-symbolic L0/L1/L2 hierarchy + optional frozen WaveletLM hybrid BLiMP ablation
+python bench_hierarchy.py --max-contexts 100000 --blimp-n 400
+
+# 3. Interactive Live Multi-Track Observatory (EXT / INT / EPI / FUT + continuous /auto loop!)
+python chat.py                  # 30K real contexts + experiential timeline
+python chat.py --auto           # Start with continuous background INT/FUT thinking ON
+python chat.py --fresh          # Blank-slate experiential timeline only
 ```
 
-Runs automatically on CUDA if available (otherwise CPU). If local `WT-103` / `TinyStories` / `BLiMP` files are not present, `demo.py` falls back cleanly to HuggingFace `wikitext-2` and an embedded minimal-pair test set.
+Inside `chat.py`, type any external stimulus or use `/feel <emotion>`, `/believe <fact> [TRUE|FALSE]`, `/expect <text>`, `/fill <sentence with ___>`, `/sub <word>`, `/zoom <sentence>`, `/auto on|off`, and `/status`.
+
+Runs automatically on CUDA if available (otherwise CPU). If local `WT-103` / `TinyStories` / `BLiMP` files are not present, scripts fall back cleanly to HuggingFace `wikitext-2` and an embedded minimal-pair test set.
 
 ---
 
 ## Roadmap
 
-1. **Hierarchical Subcontext Compression**: Collapse recurring multi-word subcontexts (phrases/clauses) into single higher-order concept IDs so aligned substitution operates across phrase trees (`island_effects` & `npi_licensing`).
-2. **Class-Projected Substitution Scoring**: Substitute rare words (e.g., proper nouns) to their distributional class before scoring structural templates, eliminating sparse-name ties.
-3. **Interactive Continuous Observatory**: Optional always-on CLI / live stream mode writing `EXT` / `INT` / `EPI` / `FUT` contexts continuously over time.
+1. **Multi-Pass Harris Hierarchy + `L2 + WaveletLM` Z-Normalized Hybrid**: Replace noisy `L0` in the blend with pure `L2_Harris` + `WaveletLM`, and index SubLM memories directly by WaveletLM coarse-band LSH buckets (`[WL_xx]`) for `O(1)` sub-linear retrieval at 10M+ contexts.
+2. **Bidirectional Zoom-In Generation**: Generate high-level clause skeletons at `L2` and unpack them to fluent `L0` prose via aligned substitution or WaveletLM template infilling.
+3. **Persistent Multi-Track Checkpointing**: Save/reload `EXT`/`INT`/`EPI`/`FUT` tensors across sessions for lifelong continual experience.
 
 ---
 

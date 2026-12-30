@@ -147,7 +147,7 @@
         "vocab": 2949,
         "vram_mb": 0.07,
         "ingest_s": 0.03,
-        "query_ms": 3.6,
+        "query_ms": 3.98,
         "blimp_acc": 50.75,
         "blimp_strict": 10.0,
         "blimp_ties": 326
@@ -156,8 +156,8 @@
         "contexts": 10001,
         "vocab": 14320,
         "vram_mb": 0.72,
-        "ingest_s": 0.23,
-        "query_ms": 4.36,
+        "ingest_s": 0.18,
+        "query_ms": 3.84,
         "blimp_acc": 51.38,
         "blimp_strict": 20.75,
         "blimp_ties": 245
@@ -166,8 +166,8 @@
         "contexts": 50000,
         "vocab": 36476,
         "vram_mb": 3.58,
-        "ingest_s": 1.3,
-        "query_ms": 5.53,
+        "ingest_s": 0.9,
+        "query_ms": 4.68,
         "blimp_acc": 50.88,
         "blimp_strict": 30.0,
         "blimp_ties": 167
@@ -176,8 +176,8 @@
         "contexts": 99999,
         "vocab": 41737,
         "vram_mb": 7.15,
-        "ingest_s": 2.51,
-        "query_ms": 5.8,
+        "ingest_s": 1.85,
+        "query_ms": 6.3,
         "blimp_acc": 49.38,
         "blimp_strict": 30.75,
         "blimp_ties": 149

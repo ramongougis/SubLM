@@ -9,9 +9,12 @@ from sublm.engine import (
     TRACK_NAMES,
     SubLM,
 )
+from sublm.hierarchy import HierarchicalSubcontextCompressor, HierarchyStats
 
 __all__ = [
     "SubLM",
+    "HierarchicalSubcontextCompressor",
+    "HierarchyStats",
     "TRACK_EXT",
     "TRACK_INT",
     "TRACK_EPI",
