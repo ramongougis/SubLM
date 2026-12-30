@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 import math
+from pathlib import Path
 import re
 from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
@@ -763,3 +764,118 @@ class SubLM:
             if reactive_only or (tick >= 2 and arousal < arousal_stop):
                 break
         return history
+
+    # ------------------------------------------------------------------
+    # Associative Question/Stimulus Reply & Instant Disk Checkpointing
+    # ------------------------------------------------------------------
+    @torch.no_grad()
+    def respond_associatively(
+        self,
+        stimulus: str,
+        *,
+        seed: int = 42,
+        n_swaps: int = 1,
+    ) -> Tuple[str, str, List[Tuple[str, str, float]]]:
+        """Answer a stimulus/question by retrieving the highest IDF-weighted EXT/EPI memory
+        (using direct concepts + structural substitutes) and synthesizing a grounded reply!
+        Returns (reply_text, grounded_source_text, swaps).
+        """
+        self.compile()
+        toks = tokenize(stimulus)
+        content = [w for w in toks if w not in _FUNCTION_WORDS and not w.startswith("[")]
+        if not content or self.num_contexts == 0:
+            return stimulus, "", []
+
+        # Weight rare topic words much higher than generic words using inverse-log frequency!
+        cues: List[Tuple[str, float]] = []
+        for w in content[:6]:
+            wid = self.w2i.get(w)
+            idf = (1.0 / math.log(2.0 + self.freq[wid])) if (wid is not None and wid > 0) else 1.5
+            cues.append((w, 4.0 * idf))
+            subs = self.find_substitutes(w, track=TRACK_EXT, top_k=2, max_frames=6)
+            for sw, _ in subs:
+                swid = self.w2i.get(sw)
+                sidf = (1.0 / math.log(2.0 + self.freq[swid])) if (swid is not None and swid > 0) else 1.0
+                cues.append((sw, 1.2 * sidf))
+
+        # Search both EXT and EPI tracks, preferring informative statements (len >= 6) over tiny stubs
+        scores = self._contexts_matching_any(cues, TRACK_EXT) + 1.35 * self._contexts_matching_any(cues, TRACK_EPI)
+        len_bonus = (self.lengths >= 6).float() * (self.lengths <= self.W).float()
+        scores = scores * len_bonus
+
+        stim_norm = " ".join(toks)
+        k_pull = min(16, int((scores > 0).sum().item()))
+        if k_pull == 0:
+            gen, sw = self.generate_by_substitution(stimulus, n_swaps=n_swaps, seed=seed)
+            return gen, "", sw
+
+        _, idxs = torch.topk(scores, k=k_pull)
+        best_src = ""
+        for idx in idxs.tolist():
+            cand = self._raw_texts[idx]
+            if cand.strip().lower() == stim_norm:
+                continue
+            # Prefer declarative statements over echoing another question back
+            if cand.startswith(("what ", "who ", "where ", "when ", "why ", "how ", "is ", "are ", "do ", "does ")):
+                if not best_src:
+                    best_src = cand
+                continue
+            best_src = cand
+            break
+
+        if not best_src:
+            best_src = self._raw_texts[int(idxs[0].item())]
+
+        reply, swaps = self.generate_by_substitution(best_src, n_swaps=n_swaps, track=TRACK_EXT, seed=seed)
+        return reply, best_src, swaps
+
+    def save_state(self, path: str | Path, extra_meta: Optional[Dict] = None) -> float:
+        """Persist all contexts, timestamps, tracks, and concept vocab to a compact .pt checkpoint."""
+        self.compile()
+        p = Path(path)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        payload = {
+            "W": self.W,
+            "clock": self.clock,
+            "i2w": self.i2w,
+            "first_seen": self.first_seen,
+            "freq": self.freq,
+            "tokens": self.tokens.cpu(),
+            "t_start": self.t_start.cpu(),
+            "t_end": self.t_end.cpu(),
+            "track": self.track.cpu(),
+            "raw_texts": self._raw_texts,
+            "extra_meta": extra_meta or {},
+        }
+        torch.save(payload, p)
+        return p.stat().st_size / (1024.0 * 1024.0)
+
+    def load_state(self, path: str | Path) -> Dict:
+        """Reload all saved contexts, timestamps, tracks, and concept vocab into GPU VRAM in <1s."""
+        p = Path(path)
+        payload = torch.load(p, map_location="cpu", weights_only=False)
+        self.W = int(payload["W"])
+        self.clock = float(payload["clock"])
+        self.i2w = list(payload["i2w"])
+        self.w2i = {w: i for i, w in enumerate(self.i2w)}
+        self.first_seen = list(payload["first_seen"])
+        self.freq = list(payload["freq"])
+        toks_cpu = payload["tokens"].to(torch.int32)
+        t0_cpu = payload["t_start"].to(torch.float32)
+        t1_cpu = payload["t_end"].to(torch.float32)
+        tr_cpu = payload["track"].to(torch.int8)
+        self._buf_tokens = toks_cpu.tolist()
+        self._buf_t0 = t0_cpu.tolist()
+        self._buf_t1 = t1_cpu.tolist()
+        self._buf_track = tr_cpu.tolist()
+        self._raw_texts = list(payload["raw_texts"])
+        self.tokens = toks_cpu.to(self.device)
+        self.lengths = (self.tokens != 0).sum(dim=1).to(torch.int16)
+        self.t_start = t0_cpu.to(self.device)
+        self.t_end = t1_cpu.to(self.device)
+        self.track = tr_cpu.to(self.device)
+        freq_t = torch.tensor(self.freq, dtype=torch.float32, device=self.device)
+        self.idf_vec = 1.0 / torch.log(2.0 + freq_t).pow(0.75)
+        self.idf_vec[0] = 0.0
+        self._dirty = False
+        return dict(payload.get("extra_meta", {}))

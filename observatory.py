@@ -120,6 +120,8 @@ HTML_PAGE = r"""<!DOCTYPE html>
     </div>
   </div>
   <div style="display:flex; gap:8px; align-items:center;">
+    <button onclick="saveState()">Save Checkpoint</button>
+    <button onclick="rebuildHier()">Rebuild Hierarchy</button>
     <button id="autoBtn" onclick="toggleAuto()">Auto-Think: OFF</button>
   </div>
 </header>
@@ -257,6 +259,14 @@ async function toggleAuto() {
   await post('/api/auto', { enabled: !autoOn });
 }
 
+async function saveState() {
+  await post('/api/save', {});
+}
+
+async function rebuildHier() {
+  await post('/api/rebuild_hierarchy', {});
+}
+
 setInterval(poll, 1000);
 poll();
 </script>
@@ -271,33 +281,45 @@ def main() -> None:
     ap.add_argument("--port", type=int, default=8766)
     ap.add_argument("--contexts", type=int, default=60_000, help="Real English contexts to stream into VRAM")
     ap.add_argument("--auto", action="store_true", help="Start with continuous associative daydreaming ON")
+    ap.add_argument("--fresh", action="store_true", help="Ignore saved results/sublm_state.pt checkpoint and start fresh")
+    ap.add_argument("--state", default="", help="Optional custom checkpoint path (default: results/sublm_state.pt)")
     args = ap.parse_args()
 
     t0 = time.perf_counter()
     eng = SubLM(window_size=16)
-    if args.contexts > 0:
-        sents, src = _load_real_sentences(max_total=args.contexts)
-        if sents:
-            eng.ingest_corpus(sents, track=TRACK_EXT, max_contexts=args.contexts)
+    state_path = Path(args.state) if args.state else (REPO_ROOT / "results" / "sublm_state.pt")
+    ingested_docs: Dict[str, float] = {}
+
+    if not args.fresh and state_path.exists():
+        meta = eng.load_state(state_path)
+        ingested_docs = dict(meta.get("ingested_docs", {}))
+        src = f"resumed {state_path.name} ({eng.num_contexts:,} contexts)"
     else:
-        src = "seed only"
+        if args.contexts > 0:
+            sents, src = _load_real_sentences(max_total=args.contexts)
+            if sents:
+                eng.ingest_corpus(sents, track=TRACK_EXT, max_contexts=args.contexts)
+        else:
+            src = "seed only"
+        eng.clock = eng.clock + 10.0
+        _seed_experiential_timeline(eng)
+        eng.compile()
 
-    eng.clock = eng.clock + 10.0
-    _seed_experiential_timeline(eng)
-    eng.compile()
+    hier_box: List[Optional[HierarchicalSubcontextCompressor]] = [None]
 
-    hier: Optional[HierarchicalSubcontextCompressor] = None
-    if eng.num_contexts >= 500:
-        hier = HierarchicalSubcontextCompressor(n_classes=64, max_harris_rules=100, device=eng.device)
-        st = hier.fit_and_compress(eng)
-        h_note = f"L0->L2 ({st.n_classes} classes, {st.n_collapsed_rules} Harris rules)"
-    else:
-        h_note = "flat"
+    def _build_hier() -> str:
+        if eng.num_contexts < 500:
+            hier_box[0] = None
+            return "flat"
+        h = HierarchicalSubcontextCompressor(n_classes=64, max_harris_rules=100, device=eng.device)
+        st = h.fit_and_compress(eng)
+        hier_box[0] = h
+        return f"L0->L2 ({st.n_classes} classes, {st.n_collapsed_rules} Harris rules in {st.build_s:.1f}s)"
 
-    boot_note = f"Ready in {time.perf_counter()-t0:.1f}s | {str(eng.device).upper()} | {src} | {h_note}"
+    h_note = _build_hier()
+    boot_note_box = [f"Ready in {time.perf_counter()-t0:.1f}s | {str(eng.device).upper()} | {src} | {h_note}"]
     docs_dir = REPO_ROOT / "docs"
     docs_dir.mkdir(parents=True, exist_ok=True)
-    ingested_docs: Dict[str, float] = {}
 
     lock = threading.Lock()
     events: Deque[Dict[str, Any]] = deque(maxlen=120)
@@ -322,12 +344,20 @@ def main() -> None:
             "lines": lines or [],
         })
 
-    emit("sys", "ready", boot_note, f"{eng.vram_mb():.2f} MB VRAM")
+    emit("sys", "ready", boot_note_box[0], f"{eng.vram_mb():.2f} MB VRAM")
+
+    def _save_checkpoint(reason: str = "manual") -> float:
+        with lock:
+            mb = eng.save_state(state_path, extra_meta={"ingested_docs": ingested_docs})
+            n_ctx = eng.num_contexts
+        emit("sys", "checkpoint saved", f"Saved {n_ctx:,} contexts ({reason}) -> {state_path.name}", f"{mb:.2f} MB on disk")
+        return mb
 
     def _bg_loop() -> None:
         tick_n = 0
         while not stop_flag.is_set():
             # Auto-scan SubLM/docs/ for newly dropped .txt/.md/.jsonl/.pdf files
+            ingested_any = False
             try:
                 for p in sorted(docs_dir.iterdir()):
                     if not p.is_file() or p.suffix.lower() not in (".txt", ".md", ".pdf", ".jsonl"):
@@ -342,9 +372,15 @@ def main() -> None:
                         eng.compile()
                         vmb = eng.vram_mb()
                     ingested_docs[p.name] = mt
+                    ingested_any = True
                     emit("sys", "doc ingested", f"Loaded {p.name} (+{len(sents):,} EXT contexts)", f"VRAM={vmb:.2f} MB")
             except Exception:
                 pass
+            if ingested_any:
+                try:
+                    _save_checkpoint("docs batch")
+                except Exception:
+                    pass
 
             if auto_enabled.is_set():
                 tick_n += 1
@@ -383,7 +419,7 @@ def main() -> None:
                 with lock:
                     eng.compile()
                     self._json({
-                        "boot_note": boot_note,
+                        "boot_note": boot_note_box[0],
                         "clock": eng.clock,
                         "vocab": eng.vocab_size,
                         "vram_mb": eng.vram_mb(),
@@ -409,7 +445,9 @@ def main() -> None:
                         eng.compile()
                         last_t[0] = t_now
                         last_stimulus[0] = txt
-                        novel_gen, swaps = eng.generate_by_substitution(txt, n_swaps=2, seed=int(t_now * 10) % 10000)
+                        reply_txt, src_mem, swaps = eng.respond_associatively(
+                            txt, seed=int(t_now * 10) % 10000, n_swaps=1
+                        )
                     lines = []
                     if rep.substitutes:
                         short_s = {k: [w for w, _ in v[:3]] for k, v in list(rep.substitutes.items())[:4]}
@@ -420,9 +458,14 @@ def main() -> None:
                         lines.append("EPI truth : " + ", ".join(f"{w}@t={lt:.0f}({rw:.2f})" for w, lt, rw in rep.epistemic_beliefs[:4]))
                     if rep.causal_links:
                         lines.append(f"CAUSAL    : {rep.causal_links[0]}")
-                    if swaps:
-                        lines.append(f"SYNTH     : {novel_gen}  {[(a, '->', b) for a, b, _ in swaps]}")
                     emit("ext", "ext stimulus", txt, f"t={rep.t_now:.1f} | hits={rep.direct_matches} | nov={rep.novelty:.3f}", lines)
+                    if reply_txt:
+                        r_lines = []
+                        if src_mem and src_mem != reply_txt:
+                            r_lines.append(f"Grounded memory : {src_mem}")
+                        if swaps:
+                            r_lines.append(f"Substitutions   : {[(a, '->', b) for a, b, _ in swaps]}")
+                        emit("sys", "sublm reply", reply_txt, f"t={rep.t_now:.1f}", r_lines)
                 self._json({"ok": True})
             elif self.path == "/api/teach":
                 txt = str(data.get("text", "")).strip()
@@ -454,11 +497,20 @@ def main() -> None:
                         cands, _ = eng.substitute_in_context(txt, top_k=8, content_only=True)
                         ms = (time.perf_counter() - tq) * 1000.0
                     emit("sys", f"gpu fill ({ms:.2f} ms)", txt, "", [f"Top substitutes: {[w for w, _ in cands]}"])
-                elif kind == "zoom" and txt and hier is not None:
+                elif kind == "zoom" and txt and hier_box[0] is not None:
                     with lock:
-                        z = hier.describe_zoom(tokenize(txt), eng)
+                        z = hier_box[0].describe_zoom(tokenize(txt), eng)
                     emit("sys", "hierarchy zoom", txt, "", [f"L0: {z['L0_words']}", f"L1: {z['L1_classes']}", f"L2: {z['L2_harris']}"])
                 self._json({"ok": True})
+            elif self.path == "/api/save":
+                mb = _save_checkpoint("manual")
+                self._json({"ok": True, "mb": round(mb, 2)})
+            elif self.path == "/api/rebuild_hierarchy":
+                with lock:
+                    h_note_new = _build_hier()
+                    boot_note_box[0] = f"Live | {str(eng.device).upper()} | {eng.num_contexts:,} contexts | {h_note_new}"
+                emit("sys", "hierarchy rebuilt", h_note_new, f"{eng.num_contexts:,} contexts")
+                self._json({"ok": True, "note": h_note_new})
             elif self.path == "/api/auto":
                 if data.get("enabled"):
                     auto_enabled.set()
@@ -469,10 +521,11 @@ def main() -> None:
                 self.send_error(404)
 
     httpd = ThreadingHTTPServer((args.host, args.port), Handler)
-    print(f"[{boot_note}]")
+    print(f"[{boot_note_box[0]}]")
     print(f"  SubLM Observatory UI : http://{args.host}:{args.port}")
     print(f"  Drop-Folder Teaching : {docs_dir}  (.txt / .md / .jsonl / .pdf)")
-    print("  Press Ctrl+C to stop.\n", flush=True)
+    print(f"  Auto-Checkpoint Path : {state_path}")
+    print("  Press Ctrl+C to save checkpoint & stop cleanly.\n", flush=True)
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
@@ -480,6 +533,11 @@ def main() -> None:
     finally:
         stop_flag.set()
         httpd.server_close()
+        try:
+            mb = eng.save_state(state_path, extra_meta={"ingested_docs": ingested_docs})
+            print(f"\n[Saved {eng.num_contexts:,} contexts -> {state_path} ({mb:.2f} MB)]")
+        except Exception as exc:
+            print(f"\n[WARN] Could not save checkpoint: {exc}")
 
 
 if __name__ == "__main__":

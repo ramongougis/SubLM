@@ -117,7 +117,7 @@ python chat.py --auto           # Continuous associative background loop ON
 python chat.py --fresh          # Blank-slate experiential timeline only
 ```
 
-Inside `observatory.py` or `chat.py`, you can teach new material live via the **Teach Live** box, `/teach <text>`, `/load <file_or_folder>`, or by dropping `.txt` / `.md` / `.jsonl` / `.pdf` files into `SubLM/docs/` for instant `O(N)` VRAM ingestion.
+Inside `observatory.py` or `chat.py`, you can teach new material live via the **Teach Live** box, `/teach <text>`, `/load <file_or_folder>`, or by dropping `.txt` / `.md` / `.jsonl` / `.pdf` files into `docs/` (auto-created on startup if not present) for instant `O(N)` VRAM ingestion. State automatically saves to and reloads from `results/sublm_state.pt` (`--fresh` to start blank).
 
 Runs automatically on CUDA if available (otherwise CPU). If local `WT-103` / `TinyStories` / `BLiMP` files are not present, scripts fall back cleanly to HuggingFace `wikitext-2` and an embedded minimal-pair test set.
 
@@ -127,7 +127,7 @@ Runs automatically on CUDA if available (otherwise CPU). If local `WT-103` / `Ti
 
 1. **Multi-Pass Harris Hierarchy + `L2 + WaveletLM` Z-Normalized Hybrid**: Replace noisy `L0` in the blend with pure `L2_Harris` + `WaveletLM`, and index SubLM memories directly by WaveletLM coarse-band LSH buckets (`[WL_xx]`) for `O(1)` sub-linear retrieval at 10M+ contexts.
 2. **Bidirectional Zoom-In Generation**: Generate high-level clause skeletons at `L2` and unpack them to fluent `L0` prose via aligned substitution or WaveletLM template infilling.
-3. **Persistent Multi-Track Checkpointing**: Save/reload `EXT`/`INT`/`EPI`/`FUT` tensors across sessions for lifelong continual experience.
+3. **Subcontext Memory Binding (Zoom-In Provenance)**: Link each collapsed Level-2 Harris concept directly back to its timestamped Level-0 inner `EXT`/`INT`/`EPI` occurrences.
 
 ---
 

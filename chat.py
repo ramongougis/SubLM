@@ -258,7 +258,7 @@ def main() -> None:
             if record:
                 eng.compile()
                 last_t[0] = t_now
-            novel_gen, swaps = eng.generate_by_substitution(stim, n_swaps=2, seed=int(t_now * 10) % 10000)
+            reply_txt, src_mem, swaps = eng.respond_associatively(stim, seed=int(t_now * 10) % 10000, n_swaps=1)
 
         print(f"  [EXT t={rep.t_now:.1f}] Recorded | direct_hits={rep.direct_matches} | novelty={rep.novelty:.3f}")
         if rep.substitutes:
@@ -274,8 +274,10 @@ def main() -> None:
             print(f"  [EPI] Subjective truth : {epi_str}")
         if rep.causal_links:
             print(f"  [CAU] Causal memories  : {rep.causal_links[:2]}")
-        if swaps:
-            print(f"  [GEN] Sub-synthesis    : {novel_gen}  {[(a, '->', b) for a, b, _ in swaps]}")
+        if reply_txt:
+            print(f"  [REP] SubLM reply      : {reply_txt}")
+            if src_mem and src_mem != reply_txt:
+                print(f"        (grounded in: {src_mem} | swaps={[(a, '->', b) for a, b, _ in swaps]})")
         print()
 
     def _bg_thinker() -> None:
@@ -309,6 +311,12 @@ def main() -> None:
                 continue
             if line in ("/quit", "/exit", "quit", "exit"):
                 break
+            elif line == "/save":
+                sp = Path(__file__).resolve().parent / "results" / "sublm_state.pt"
+                with lock:
+                    mb = eng.save_state(sp)
+                    n_c = eng.num_contexts
+                print(f"  [SAVED] {n_c:,} contexts -> {sp} ({mb:.2f} MB)\n")
             elif line == "/status":
                 with lock:
                     eng.compile()
