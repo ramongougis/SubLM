@@ -197,6 +197,8 @@ async function poll() {
     if (latestSeq !== lastSeq) {
       lastSeq = latestSeq;
       const el = document.getElementById('stream');
+      const nearBottom = (el.scrollHeight - el.scrollTop - el.clientHeight) < 80;
+      const prevTop = el.scrollTop;
       el.innerHTML = evs.map(e => {
         let extra = '';
         if (e.lines && e.lines.length) {
@@ -206,7 +208,11 @@ async function poll() {
           '<div class="ev-head"><span class="badge">' + esc(e.label) + '</span><span>' + esc(e.ts) + '</span><span>' + esc(e.metrics || '') + '</span></div>' +
           '<div>' + esc(e.text) + '</div>' + extra + '</div>';
       }).join('');
-      el.scrollTop = el.scrollHeight;
+      if (nearBottom) {
+        el.scrollTop = el.scrollHeight;
+      } else {
+        el.scrollTop = prevTop;
+      }
     }
   } catch (e) {}
 }
