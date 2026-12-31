@@ -129,9 +129,19 @@ class SubLM:
             self.freq[wid] += 1
         return wid
 
+    def decode_row(self, idx: int) -> str:
+        """Return text of context row `idx` (from raw cache if present, else decoded directly from GPU int32 tensor)."""
+        if 0 <= idx < len(self._raw_texts):
+            return self._raw_texts[idx]
+        if self.tokens is not None and 0 <= idx < self.tokens.shape[0]:
+            ids = self.tokens[idx].tolist()
+            return " ".join(self.i2w[t] for t in ids if 0 < t < len(self.i2w))
+        return ""
+
     @property
     def num_contexts(self) -> int:
-        return len(self._buf_tokens)
+        base = int(self.tokens.shape[0]) if self.tokens is not None else 0
+        return base + len(self._buf_tokens)
 
     @property
     def vocab_size(self) -> int:
@@ -166,14 +176,16 @@ class SubLM:
             ids = [self._intern(w, t_start) for w in chunk]
             if len(ids) < self.W:
                 ids.extend([0] * (self.W - len(ids)))
-            idx = len(self._buf_tokens)
+            base_n = int(self.tokens.shape[0]) if self.tokens is not None else 0
+            idx = base_n + len(self._buf_tokens)
             if first_idx == -1:
                 first_idx = idx
             self._buf_tokens.append(ids)
             self._buf_t0.append(float(t_start))
             self._buf_t1.append(float(t_end))
             self._buf_track.append(int(track))
-            self._raw_texts.append(" ".join(chunk))
+            if len(self._raw_texts) == idx:
+                self._raw_texts.append(" ".join(chunk))
             if start + self.W >= len(toks):
                 break
         self._dirty = True
@@ -198,22 +210,43 @@ class SubLM:
         return added
 
     def compile(self) -> None:
-        """Pack staged contexts into contiguous GPU tensors (int32[M, W] + time/track vectors)."""
+        """Incrementally append newly staged contexts onto contiguous GPU tensors (O(new) instead of O(M)!)."""
         if not self._dirty:
             return
         if not self._buf_tokens:
-            self.tokens = torch.empty((0, self.W), dtype=torch.int32, device=self.device)
-            self.lengths = torch.empty((0,), dtype=torch.int16, device=self.device)
-            self.t_start = torch.empty((0,), dtype=torch.float32, device=self.device)
-            self.t_end = torch.empty((0,), dtype=torch.float32, device=self.device)
-            self.track = torch.empty((0,), dtype=torch.int8, device=self.device)
+            if self.tokens is None:
+                self.tokens = torch.empty((0, self.W), dtype=torch.int32, device=self.device)
+                self.lengths = torch.empty((0,), dtype=torch.int16, device=self.device)
+                self.t_start = torch.empty((0,), dtype=torch.float32, device=self.device)
+                self.t_end = torch.empty((0,), dtype=torch.float32, device=self.device)
+                self.track = torch.empty((0,), dtype=torch.int8, device=self.device)
             self._dirty = False
             return
-        self.tokens = torch.tensor(self._buf_tokens, dtype=torch.int32, device=self.device)
-        self.lengths = (self.tokens != 0).sum(dim=1).to(torch.int16)
-        self.t_start = torch.tensor(self._buf_t0, dtype=torch.float32, device=self.device)
-        self.t_end = torch.tensor(self._buf_t1, dtype=torch.float32, device=self.device)
-        self.track = torch.tensor(self._buf_track, dtype=torch.int8, device=self.device)
+
+        new_toks = torch.tensor(self._buf_tokens, dtype=torch.int32, device=self.device)
+        new_lens = (new_toks != 0).sum(dim=1).to(torch.int16)
+        new_t0 = torch.tensor(self._buf_t0, dtype=torch.float32, device=self.device)
+        new_t1 = torch.tensor(self._buf_t1, dtype=torch.float32, device=self.device)
+        new_tr = torch.tensor(self._buf_track, dtype=torch.int8, device=self.device)
+
+        if self.tokens is None or self.tokens.shape[0] == 0:
+            self.tokens = new_toks
+            self.lengths = new_lens
+            self.t_start = new_t0
+            self.t_end = new_t1
+            self.track = new_tr
+        else:
+            self.tokens = torch.cat([self.tokens, new_toks], dim=0)
+            self.lengths = torch.cat([self.lengths, new_lens], dim=0)
+            self.t_start = torch.cat([self.t_start, new_t0], dim=0)
+            self.t_end = torch.cat([self.t_end, new_t1], dim=0)
+            self.track = torch.cat([self.track, new_tr], dim=0)
+
+        self._buf_tokens.clear()
+        self._buf_t0.clear()
+        self._buf_t1.clear()
+        self._buf_track.clear()
+
         freq_t = torch.tensor(self.freq, dtype=torch.float32, device=self.device)
         self.idf_vec = 1.0 / torch.log(2.0 + freq_t).pow(0.75)
         self.idf_vec[0] = 0.0
@@ -584,11 +617,11 @@ class SubLM:
                 fut_scores = (ov_f.float() * a_w).sum(dim=0)
                 hit_f = torch.nonzero(fut_scores > 0, as_tuple=False).squeeze(-1)
                 for fi in hit_f.tolist()[:5]:
-                    fut_links.append(self._raw_texts[int(fut_idx[fi].item())])
+                    fut_links.append(self.decode_row(int(fut_idx[fi].item())))
 
             # --- Causal Extraction across Matched / Substituted EXT contexts ---
-            for row_i in causal_ext_idx.tolist():
-                raw = self._raw_texts[row_i]
+            for row_i in causal_ext_idx.tolist()[:64]:
+                raw = self.decode_row(row_i)
                 if any(cm in raw.split() for cm in _CAUSAL_MARKERS):
                     if raw not in causal_links:
                         causal_links.append(raw)
@@ -812,7 +845,7 @@ class SubLM:
         _, idxs = torch.topk(scores, k=k_pull)
         best_src = ""
         for idx in idxs.tolist():
-            cand = self._raw_texts[idx]
+            cand = self.decode_row(idx)
             if cand.strip().lower() == stim_norm:
                 continue
             # Prefer declarative statements over echoing another question back
@@ -824,7 +857,7 @@ class SubLM:
             break
 
         if not best_src:
-            best_src = self._raw_texts[int(idxs[0].item())]
+            best_src = self.decode_row(int(idxs[0].item()))
 
         reply, swaps = self.generate_by_substitution(best_src, n_swaps=n_swaps, track=TRACK_EXT, seed=seed)
         return reply, best_src, swaps
@@ -870,11 +903,11 @@ class SubLM:
         t0_cpu = payload["t_start"].to(torch.float32)
         t1_cpu = payload["t_end"].to(torch.float32)
         tr_cpu = payload["track"].to(torch.int8)
-        self._buf_tokens = toks_cpu.tolist()
-        self._buf_t0 = t0_cpu.tolist()
-        self._buf_t1 = t1_cpu.tolist()
-        self._buf_track = tr_cpu.tolist()
-        self._raw_texts = list(payload["raw_texts"])
+        self._buf_tokens = []
+        self._buf_t0 = []
+        self._buf_t1 = []
+        self._buf_track = []
+        self._raw_texts = list(payload.get("raw_texts", []))
         self.tokens = toks_cpu.to(self.device)
         self.lengths = (self.tokens != 0).sum(dim=1).to(torch.int16)
         self.t_start = t0_cpu.to(self.device)

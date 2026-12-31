@@ -143,7 +143,7 @@ def associative_daydream_step(
                 pick = int(ext_indices[r_pos].item())
                 if pick not in recent_rows:
                     recent_rows.append(pick)
-                    chosen_base = eng._raw_texts[pick]
+                    chosen_base = eng.decode_row(pick)
                     hop_mode = "explore"
                     break
         else:
@@ -173,7 +173,7 @@ def associative_daydream_step(
                 _, idxs = torch.topk(ext_w, k=top_k)
                 pick = int(idxs[(tick_n * 7) % top_k].item())
                 recent_rows.append(pick)
-                chosen_base = eng._raw_texts[pick]
+                chosen_base = eng.decode_row(pick)
 
     imagined, swaps = eng.generate_by_substitution(chosen_base, n_swaps=2, seed=700 + tick_n * 13)
     t_now = eng.clock + 1.0
