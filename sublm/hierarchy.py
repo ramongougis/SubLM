@@ -126,7 +126,12 @@ class HierarchicalSubcontextCompressor:
         # STEP 1 (Level 1): Unsupervised Distributional Substitution Classes
         # ------------------------------------------------------------------
         # Zipf-top `n_anchors` most frequent words act as exact grammatical anchors (the, a, is, no, ever, who...)
-        freq_pairs = [(eng.freq[i], i, eng.i2w[i]) for i in range(1, V) if eng.freq[i] > 0]
+        unk_id = eng.w2i.get("<UNK>", -1)
+        freq_pairs = [
+            (eng.freq[i], i, eng.i2w[i])
+            for i in range(1, V)
+            if eng.freq[i] > 0 and i != unk_id and eng.i2w[i] not in ("<PAD>", "<UNK>")
+        ]
         freq_pairs.sort(reverse=True)
         anchor_ids: List[int] = []
         # Also include key closed-class grammatical markers if present in vocab
@@ -165,6 +170,9 @@ class HierarchicalSubcontextCompressor:
         proj_r = (torch.randn((V + 2, D), generator=gen, dtype=torch.float32) / math.sqrt(D)).to(dev)
         proj_l[0] = 0.0
         proj_r[0] = 0.0
+        if 0 < unk_id < V:
+            proj_l[unk_id] = 0.0
+            proj_r[unk_id] = 0.0
         self._proj_l = proj_l
         self._proj_r = proj_r
 

@@ -120,7 +120,7 @@ def load_cloud_blimp_pairs(max_pairs: int = 400) -> List[Tuple[str, str, str]]:
 class FastContiguousIngestor:
     """Packs millions of contexts directly into contiguous int32 NumPy arrays (4 bytes/tok, zero Python list bloat!)."""
 
-    def __init__(self, max_contexts: int, window_size: int, vocab_cap: int = 250_000):
+    def __init__(self, max_contexts: int, window_size: int, vocab_cap: int = 1_000_000):
         self.max_M = int(max_contexts)
         self.W = int(window_size)
         self.vocab_cap = int(vocab_cap)
@@ -182,6 +182,7 @@ class FastContiguousIngestor:
         freq_t = torch.tensor(eng.freq, dtype=torch.float32, device=device)
         eng.idf_vec = 1.0 / torch.log(2.0 + freq_t).pow(0.75)
         eng.idf_vec[0] = 0.0
+        eng.idf_vec[1] = 0.0  # Exclude <UNK> from substitution scoring!
         eng._raw_texts = self.raw_sample[:n_rows]
         eng._buf_tokens = []  # Avoid huge host Python list duplicate!
         eng._dirty = False
@@ -215,7 +216,7 @@ def main() -> None:
     ap.add_argument("--scales", default="100000,1000000", help="Comma-separated context scale points")
     ap.add_argument("--window", type=int, default=32, help="Token window width W (32 for WebText scale, 128 for paragraphs)")
     ap.add_argument("--blimp-n", type=int, default=400, help="Number of BLiMP minimal pairs")
-    ap.add_argument("--vocab-cap", type=int, default=250_000, help="Max vocab IDs before mapping rare tail to <UNK>")
+    ap.add_argument("--vocab-cap", type=int, default=1_000_000, help="Max vocab IDs before mapping rare tail to <UNK> (default 1M)")
     ap.add_argument("--hier-fit-cap", type=int, default=500_000, help="Max contexts used to fit L1/L2 hierarchy (keeps build fast!)")
     ap.add_argument("--save-state", default="", help="Optional path to save final checkpoint for observatory.py")
     args = ap.parse_args()

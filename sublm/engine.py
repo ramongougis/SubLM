@@ -250,6 +250,9 @@ class SubLM:
         freq_t = torch.tensor(self.freq, dtype=torch.float32, device=self.device)
         self.idf_vec = 1.0 / torch.log(2.0 + freq_t).pow(0.75)
         self.idf_vec[0] = 0.0
+        unk_id = self.w2i.get("<UNK>", -1)
+        if 0 <= unk_id < self.idf_vec.shape[0]:
+            self.idf_vec[unk_id] = 0.0
         self._dirty = False
 
     def vram_mb(self) -> float:
@@ -299,11 +302,14 @@ class SubLM:
             toks = toks[t_mask]
             M = toks.shape[0]
 
+        unk_id = self.w2i.get("<UNK>", -1)
+
         def _wid(w: Optional[str]) -> int:
             if not w:
                 return 0
             key = w.upper() if w.startswith("[") else w.lower()
-            return self.w2i.get(key, -1)
+            wid = self.w2i.get(key, -1)
+            return -1 if (wid == unk_id and unk_id > 0) else wid
 
         l2, l1, r1, r2 = _wid(left2), _wid(left1), _wid(right1), _wid(right2)
         if l2 <= 0 and l1 <= 0 and r1 <= 0 and r2 <= 0:
@@ -318,24 +324,42 @@ class SubLM:
         m_l2 = (padded[:, 0:W] == l2) if l2 > 0 else torch.zeros((M, W), dtype=torch.bool, device=self.device)
         m_r2 = (padded[:, 4 : W + 4] == r2) if r2 > 0 else torch.zeros((M, W), dtype=torch.bool, device=self.device)
 
-        # Contiguous structural hierarchy: never fire an isolated l2/r2 stopword without its immediate anchor!
-        # Sharp exponential bonuses ensure exact bilateral/3-gram/4-gram frames dominate unilateral hits.
-        score = m_l1.float() * 1.0 + m_r1.float() * 1.0
-        if l2 > 0 and l1 > 0:
-            score = score + (m_l2 & m_l1).float() * 14.0
-        if r1 > 0 and r2 > 0:
-            score = score + (m_r1 & m_r2).float() * 14.0
+        # Bilateral flank gating: when BOTH left1 and right1 are present, strictly prefer bilateral
+        # sandwich hits (left1 AND right1) so high-frequency unilateral collocations like "new york"
+        # or "very much" cannot drown out true bilateral matches ("a new ___ in space") at 10M scale!
+        non_pad_unk = (toks != 0) if unk_id <= 0 else ((toks != 0) & (toks != unk_id))
+        use_strict_bi = False
         if l1 > 0 and r1 > 0:
-            m_bi = m_l1 & m_r1
-            score = score + m_bi.float() * 45.0
+            m_bi = m_l1 & m_r1 & non_pad_unk
+            if int(m_bi.sum().item()) >= 2:
+                use_strict_bi = True
+
+        if use_strict_bi:
+            score = m_bi.float() * 45.0
             if l2 > 0:
                 score = score + (m_l2 & m_bi).float() * 180.0
             if r2 > 0:
                 score = score + (m_bi & m_r2).float() * 180.0
             if l2 > 0 and r2 > 0:
                 score = score + (m_l2 & m_bi & m_r2).float() * 600.0
+        else:
+            # Contiguous structural hierarchy fallback when bilateral hits are absent/sparse (<2)
+            score = m_l1.float() * 1.0 + m_r1.float() * 1.0
+            if l2 > 0 and l1 > 0:
+                score = score + (m_l2 & m_l1).float() * 14.0
+            if r1 > 0 and r2 > 0:
+                score = score + (m_r1 & m_r2).float() * 14.0
+            if l1 > 0 and r1 > 0:
+                m_bi = m_l1 & m_r1
+                score = score + m_bi.float() * 45.0
+                if l2 > 0:
+                    score = score + (m_l2 & m_bi).float() * 180.0
+                if r2 > 0:
+                    score = score + (m_bi & m_r2).float() * 180.0
+                if l2 > 0 and r2 > 0:
+                    score = score + (m_l2 & m_bi & m_r2).float() * 600.0
 
-        valid = (toks != 0) & (score > 0)
+        valid = non_pad_unk & (score > 0)
         if not bool(valid.any()):
             return [], 0.0
 
@@ -348,6 +372,8 @@ class SubLM:
         if self.idf_vec is not None and self.idf_vec.shape[0] == agg.shape[0]:
             agg = agg * self.idf_vec
         agg[0] = 0.0
+        if 0 < unk_id < self.vocab_size:
+            agg[unk_id] = 0.0
         if exclude:
             for ex in exclude:
                 eid = _wid(ex)
@@ -916,5 +942,8 @@ class SubLM:
         freq_t = torch.tensor(self.freq, dtype=torch.float32, device=self.device)
         self.idf_vec = 1.0 / torch.log(2.0 + freq_t).pow(0.75)
         self.idf_vec[0] = 0.0
+        unk_id = self.w2i.get("<UNK>", -1)
+        if 0 <= unk_id < self.idf_vec.shape[0]:
+            self.idf_vec[unk_id] = 0.0
         self._dirty = False
         return dict(payload.get("extra_meta", {}))
