@@ -1,0 +1,244 @@
+{
+  "dataset": "fineweb",
+  "window": 32,
+  "rows": [
+    {
+      "contexts": 100000,
+      "vocab": 63399,
+      "vram_mb": 13.26,
+      "ingest_s": 6.94,
+      "ingest_rate": 14419.0,
+      "query_ms": 4.18,
+      "hier_build_s": 2.54,
+      "blimp_L1": {
+        "acc": 47.22,
+        "ties": 4,
+        "by_phenomenon": {
+          "argument_structure": 61.4,
+          "binding": 48.5,
+          "control_raising": 45.5,
+          "ellipsis": 18.2,
+          "filler_gap_dependency": 54.5,
+          "island_effects": 57.6,
+          "npi_licensing": 36.4,
+          "s-selection": 44.7
+        }
+      },
+      "blimp_L2": {
+        "acc": 45.2,
+        "ties": 4,
+        "by_phenomenon": {
+          "argument_structure": 61.4,
+          "binding": 39.4,
+          "control_raising": 45.5,
+          "ellipsis": 24.2,
+          "filler_gap_dependency": 51.5,
+          "island_effects": 51.5,
+          "npi_licensing": 40.9,
+          "s-selection": 37.1
+        }
+      },
+      "probes": {
+        "the little ___ ran to her mother": [
+          "dipper",
+          "patuxent",
+          "riff",
+          "alf",
+          "cafe"
+        ],
+        "scientists discovered a new ___ in space": [
+          "era",
+          "thread",
+          "study",
+          "laptop",
+          "canvas"
+        ],
+        "she was very ___ because she lost her toy": [
+          "significant",
+          "annoying",
+          "intriguing",
+          "sad",
+          "dangerous"
+        ]
+      }
+    },
+    {
+      "contexts": 1000000,
+      "vocab": 216479,
+      "vram_mb": 132.56,
+      "ingest_s": 22.55,
+      "ingest_rate": 39919.0,
+      "query_ms": 25.66,
+      "hier_build_s": 7.12,
+      "blimp_L1": {
+        "acc": 46.72,
+        "ties": 10,
+        "by_phenomenon": {
+          "argument_structure": 56.8,
+          "binding": 54.5,
+          "control_raising": 22.7,
+          "ellipsis": 24.2,
+          "filler_gap_dependency": 57.6,
+          "island_effects": 59.1,
+          "npi_licensing": 36.4,
+          "s-selection": 48.5
+        }
+      },
+      "blimp_L2": {
+        "acc": 46.59,
+        "ties": 11,
+        "by_phenomenon": {
+          "argument_structure": 55.3,
+          "binding": 48.5,
+          "control_raising": 22.7,
+          "ellipsis": 15.2,
+          "filler_gap_dependency": 54.5,
+          "island_effects": 62.1,
+          "npi_licensing": 39.4,
+          "s-selection": 52.3
+        }
+      },
+      "probes": {
+        "the little ___ ran to her mother": [
+          "bit",
+          "boy",
+          "ones",
+          "more",
+          "girl"
+        ],
+        "scientists discovered a new ___ in space": [
+          "era",
+          "york",
+          "study",
+          "adventure",
+          "chapter"
+        ],
+        "she was very ___ because she lost her toy": [
+          "influential",
+          "satisfying",
+          "significant",
+          "unusual",
+          "thin"
+        ]
+      }
+    },
+    {
+      "contexts": 5000000,
+      "vocab": 574370,
+      "vram_mb": 662.8,
+      "ingest_s": 102.13,
+      "ingest_rate": 39166.0,
+      "query_ms": 122.21,
+      "hier_build_s": 11.22,
+      "blimp_L1": {
+        "acc": 47.35,
+        "ties": 11,
+        "by_phenomenon": {
+          "argument_structure": 60.6,
+          "binding": 48.5,
+          "control_raising": 28.8,
+          "ellipsis": 27.3,
+          "filler_gap_dependency": 51.5,
+          "island_effects": 54.5,
+          "npi_licensing": 39.4,
+          "s-selection": 51.5
+        }
+      },
+      "blimp_L2": {
+        "acc": 47.47,
+        "ties": 12,
+        "by_phenomenon": {
+          "argument_structure": 57.6,
+          "binding": 51.5,
+          "control_raising": 31.8,
+          "ellipsis": 24.2,
+          "filler_gap_dependency": 42.4,
+          "island_effects": 63.6,
+          "npi_licensing": 40.9,
+          "s-selection": 47.7
+        }
+      },
+      "probes": {
+        "the little ___ ran to her mother": [
+          "mermaid",
+          "boy",
+          "bit",
+          "girl",
+          "ones"
+        ],
+        "scientists discovered a new ___ in space": [
+          "era",
+          "study",
+          "york",
+          "chapter",
+          "life"
+        ],
+        "she was very ___ because she lost her toy": [
+          "important",
+          "hurtful",
+          "influential",
+          "interesting",
+          "dangerous"
+        ]
+      }
+    },
+    {
+      "contexts": 10000000,
+      "vocab": 884966,
+      "vram_mb": 1325.61,
+      "ingest_s": 139.14,
+      "ingest_rate": 35936.0,
+      "query_ms": 164.05,
+      "hier_build_s": 15.94,
+      "blimp_L1": {
+        "acc": 46.34,
+        "ties": 11,
+        "by_phenomenon": {
+          "argument_structure": 51.5,
+          "binding": 42.4,
+          "control_raising": 40.9,
+          "ellipsis": 18.2,
+          "filler_gap_dependency": 45.5,
+          "island_effects": 60.6,
+          "npi_licensing": 39.4,
+          "s-selection": 53.0
+        }
+      },
+      "blimp_L2": {
+        "acc": 48.23,
+        "ties": 12,
+        "by_phenomenon": {
+          "argument_structure": 54.5,
+          "binding": 42.4,
+          "control_raising": 43.9,
+          "ellipsis": 18.2,
+          "filler_gap_dependency": 54.5,
+          "island_effects": 60.6,
+          "npi_licensing": 37.9,
+          "s-selection": 56.8
+        }
+      },
+      "probes": {
+        "the little ___ ran to her mother": [
+          "lion",
+          "girl",
+          "nemo"
+        ],
+        "scientists discovered a new ___ in space": [
+          "era",
+          "study",
+          "york",
+          "life",
+          "chapter"
+        ],
+        "she was very ___ because she lost her toy": [
+          "important",
+          "hurtful",
+          "good",
+          "difficult",
+          "influential"
+        ]
+      }
+    }
+  ]
+}
